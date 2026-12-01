@@ -53,13 +53,13 @@ pinnedReference = "1.0.1@sha256:96f972c3029a2bab716c43c5404280030ecd98d199bd9cbe
 [[oci]]
 name = "jre-temurin21-resolute"
 image = "library/eclipse-temurin"
-reference = "21-jre-resolute@sha256:577acb7ab9893a6dfd6bcb138a25a4fb579ef1f3abcd197e24d9752e33457d85"
+reference = "21-jre-resolute@sha256:66d7642a6a5076880f94e78269798bd2c8b2d564158ee5ad79f93a05a96687ba"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=21-jre-ubi9-minimal
 [[oci]]
 name = "jre-temurin21-ubi9"
 image = "library/eclipse-temurin"
-reference = "21-jre-ubi9-minimal@sha256:4396a4492b33c138eec7348417ab7015c1ab21c0ffdead34107b2dc89468a329"
+reference = "21-jre-ubi9-minimal@sha256:1401b29a95bc430c59b65d327116315c20f16f54cdc0c94601204e7607382785"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=25-jre-resolute
 [[oci]]
@@ -125,19 +125,19 @@ reference = "25-jre-headless-debian@sha256:935ae1f6b174ef46703e1fd82dd7ef695f261
 [[oci]]
 name = "jre-hivemqcoffee21-noble"
 image = "public.ecr.aws/hivemq/hivemq-coffee"
-reference = "21-jre-noble@sha256:63cedc5e3dc8b350fd0de55d7233cd675fb26b54067ba0a77b114e9df5e3ab44"
+reference = "21-jre-noble@sha256:d3a502a1140227fc7719fbf641489563aa3802a28a5febda362d1be33e8039c5"
 
 # https://gallery.ecr.aws/hivemq/hivemq-coffee
 [[oci]]
 name = "jre-hivemqcoffee25-noble"
 image = "public.ecr.aws/hivemq/hivemq-coffee"
-reference = "25-jre-noble@sha256:d303a32c5a39be3f26d568a0b4b7efd4804071610ff773f4ea6280256282a595"
+reference = "25-jre-noble@sha256:4a29efb16ac4d76a161dad07d7dd9c91778067358a3863acdea85d78036e57f9"
 
 # https://gallery.ecr.aws/hivemq/hivemq-coffee
 [[oci]]
 name = "jre-hivemqcoffee25-resolute"
 image = "public.ecr.aws/hivemq/hivemq-coffee"
-reference = "25-jre-resolute@sha256:7510de1eec9f2155d269935f35ba7f57f16c11998587161b8424fdd4ab21c686"
+reference = "25-jre-resolute@sha256:4f6a684b5e4d26a745e8a035409d815dd214f51d762a2a441119b8d22a741d20"
 
 # Java runtime base images of the newest Java release, Renovate updates them to the next major version.
 
@@ -145,13 +145,13 @@ reference = "25-jre-resolute@sha256:7510de1eec9f2155d269935f35ba7f57f16c11998587
 [[oci]]
 name = "jre-temurinlatest-resolute"
 image = "library/eclipse-temurin"
-reference = "27-jre-resolute@sha256:ad293220c45600f71afe656fa0fb14fa9ebba05afee20745c6b627242493e675"
+reference = "27-jre-resolute@sha256:77d7c68160187e019386a0f8e25adf8738eb7aa176b4dddfe8f3ec786449065d"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=-jre-ubi10-minimal
 [[oci]]
 name = "jre-temurinlatest-ubi10"
 image = "library/eclipse-temurin"
-reference = "27-jre-ubi10-minimal@sha256:0bacd16df2b3f11ca45a7af71b9abaaf9f19d95de2ebb63a566d477fa841da83"
+reference = "27-jre-ubi10-minimal@sha256:998f1bebf5d105cc1e4ace3aa074c73f0cc2f725181a5b9ec2ee2b7659836141"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=-jre-noble
 [[oci]]
