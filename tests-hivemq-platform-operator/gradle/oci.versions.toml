@@ -53,37 +53,37 @@ pinnedReference = "1.0.1@sha256:96f972c3029a2bab716c43c5404280030ecd98d199bd9cbe
 [[oci]]
 name = "jre-temurin21-resolute"
 image = "library/eclipse-temurin"
-reference = "21-jre-resolute@sha256:66d7642a6a5076880f94e78269798bd2c8b2d564158ee5ad79f93a05a96687ba"
+reference = "21-jre-resolute@sha256:894c3a4a5504a844f6b51d2c6c4b15cff27b5a87641cb8d2d89c810a82782be2"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=21-jre-ubi9-minimal
 [[oci]]
 name = "jre-temurin21-ubi9"
 image = "library/eclipse-temurin"
-reference = "21-jre-ubi9-minimal@sha256:1401b29a95bc430c59b65d327116315c20f16f54cdc0c94601204e7607382785"
+reference = "21-jre-ubi9-minimal@sha256:4af9c151509512cbe9eb88641c140fb6692022f876ffbb79c4dde7c03452ca96"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=25-jre-resolute
 [[oci]]
 name = "jre-temurin25-resolute"
 image = "library/eclipse-temurin"
-reference = "25-jre-resolute@sha256:a0862ac8790c648f6b5db8a113b9990d24fbe8e65f3c4ba8d68b0302d270c1e6"
+reference = "25-jre-resolute@sha256:1e7c7628a7039379d9c207e91f9532e13cfae43482c2f5c82b6efc901a0d853f"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=25-jre-ubi10-minimal
 [[oci]]
 name = "jre-temurin25-ubi10"
 image = "library/eclipse-temurin"
-reference = "25-jre-ubi10-minimal@sha256:25d8fbdec171e24e474065a7a42f3e0980559f0ac57f54f5c682d42f3cfa3450"
+reference = "25-jre-ubi10-minimal@sha256:d4d74df58a166a94863c5d31c4eb5424728ada9d7a762fd9f3a6e0c56707df4b"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=open-21-jre-noble
 [[oci]]
 name = "jre-semeru21-noble"
 image = "library/ibm-semeru-runtimes"
-reference = "open-21-jre-noble@sha256:819ddec9e2f6450f2bf4ea592096f80a13c8ac4f1d82bfb953b9568926716760"
+reference = "open-21-jre-noble@sha256:0859978c4bd8eb120112fbc5d2181c4a2a542d5878f97008b7cf2a22110ee8fd"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=open-25-jre-noble
 [[oci]]
 name = "jre-semeru25-noble"
 image = "library/ibm-semeru-runtimes"
-reference = "open-25-jre-noble@sha256:2eb1982cf6da5b781dd6d5f6f2994f2028d574fa98eac4cd83986d85e279eabe"
+reference = "open-25-jre-noble@sha256:56f2290c9a5d4af68f93e77afef95370b742afb969e16ebd6b6b5506d06a78ba"
 
 # https://hub.docker.com/_/amazoncorretto/tags?name=21-al2023-jdk
 [[oci]]
@@ -145,19 +145,19 @@ reference = "25-jre-resolute@sha256:4f6a684b5e4d26a745e8a035409d815dd214f51d762a
 [[oci]]
 name = "jre-temurinlatest-resolute"
 image = "library/eclipse-temurin"
-reference = "27-jre-resolute@sha256:77d7c68160187e019386a0f8e25adf8738eb7aa176b4dddfe8f3ec786449065d"
+reference = "27-jre-resolute@sha256:76868e7c0f4a3fe21d1a86c2736fc2d0cf0e486b5164a0ca05e2c7044f9bbcab"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=-jre-ubi10-minimal
 [[oci]]
 name = "jre-temurinlatest-ubi10"
 image = "library/eclipse-temurin"
-reference = "27-jre-ubi10-minimal@sha256:998f1bebf5d105cc1e4ace3aa074c73f0cc2f725181a5b9ec2ee2b7659836141"
+reference = "27-jre-ubi10-minimal@sha256:f6077c5693bfe8c0af095bc0e765ece8bcdd3fb1f9b4bb949158f9fd5ea5e6b7"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=-jre-noble
 [[oci]]
 name = "jre-semerulatest-noble"
 image = "library/ibm-semeru-runtimes"
-reference = "open-27-jre-noble@sha256:232846727f9c2acd4461506ba073b594baa847563ec1d5b2e779fe10864a2024"
+reference = "open-27-jre-noble@sha256:9d9f4652ed98d01313df6c85f1c400075bd7bf0934b1b960e1c6ec79704bfd09"
 
 # https://hub.docker.com/_/amazoncorretto/tags?name=-al2023-jdk
 [[oci]]
