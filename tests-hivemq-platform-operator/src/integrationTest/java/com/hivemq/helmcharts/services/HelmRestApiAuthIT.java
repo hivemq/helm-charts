@@ -4,12 +4,12 @@ import com.hivemq.helmcharts.AbstractHelmChartIT;
 import com.hivemq.helmcharts.util.CertificatesUtil;
 import com.hivemq.helmcharts.util.K8sUtil;
 import com.hivemq.helmcharts.util.RestAPIUtil;
-import org.apache.http.HttpStatus;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,13 +60,13 @@ class HelmRestApiAuthIT extends AbstractHelmChartIT {
                 true,
                 "user",
                 "wrong-password",
-                HttpStatus.SC_UNAUTHORIZED);
+                HttpURLConnection.HTTP_UNAUTHORIZED);
         RestAPIUtil.assertAuth(client,
                 platformNamespace,
                 restApiServiceName8890,
                 REST_API_SERVICE_PORT_8890,
                 true,
                 "/api/v1/management/backups",
-                HttpStatus.SC_FORBIDDEN);
+                HttpURLConnection.HTTP_FORBIDDEN);
     }
 }

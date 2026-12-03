@@ -1,11 +1,11 @@
 package com.hivemq.helmcharts.edge;
 
 import io.restassured.response.Response;
-import org.apache.http.HttpStatus;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.net.HttpURLConnection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -60,7 +60,7 @@ class HelmEdgeApiIT extends AbstractHelmEdgeIT {
 
             final var adapterTypes = getPathAuthenticated(bearerToken, baseUri)
                     .then()
-                    .statusCode(HttpStatus.SC_OK)
+                    .statusCode(HttpURLConnection.HTTP_OK)
                     .log()
                     .ifError()
                     .extract()
@@ -86,7 +86,7 @@ class HelmEdgeApiIT extends AbstractHelmEdgeIT {
                 .when()
                 .post(baseUri + AUTH_PATH)
                 .then()
-                .statusCode(HttpStatus.SC_OK)
+                .statusCode(HttpURLConnection.HTTP_OK)
                 .log()
                 .ifError()
                 .extract()

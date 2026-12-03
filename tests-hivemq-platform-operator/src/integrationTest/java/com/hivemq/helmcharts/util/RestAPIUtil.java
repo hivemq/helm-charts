@@ -1,12 +1,12 @@
 package com.hivemq.helmcharts.util;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
-import org.apache.http.HttpStatus;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -46,7 +46,7 @@ public class RestAPIUtil {
                 REST_API_DEFAULT_ENDPOINT_PATH,
                 REST_API_DEFAULT_USER,
                 REST_API_DEFAULT_PASSWORD,
-                HttpStatus.SC_OK,
+                HttpURLConnection.HTTP_OK,
                 isSecure);
     }
 
@@ -135,7 +135,7 @@ public class RestAPIUtil {
                     .relaxedHTTPSValidation()
                     .get(baseRestApiEndpoint + REST_API_DEFAULT_ENDPOINT_PATH)
                     .then()
-                    .statusCode(HttpStatus.SC_OK)
+                    .statusCode(HttpURLConnection.HTTP_OK)
                     .log()
                     .ifError()
                     .extract()
