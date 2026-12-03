@@ -2,12 +2,12 @@ package com.hivemq.helmcharts.extensions;
 
 import com.hivemq.helmcharts.AbstractHelmChartIT;
 import com.hivemq.helmcharts.util.K8sUtil;
-import org.apache.http.HttpStatus;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.File;
+import java.net.HttpURLConnection;
 import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
@@ -42,7 +42,7 @@ class HelmDataHubIT extends AbstractHelmChartIT {
                     .when()
                     .post(baseRestApiEndpoint + "/api/v1/data-hub/schemas")
                     .then()
-                    .statusCode(HttpStatus.SC_CREATED);
+                    .statusCode(HttpURLConnection.HTTP_CREATED);
 
             given().given()
                     .header("Content-Type", "application/json")
@@ -50,12 +50,12 @@ class HelmDataHubIT extends AbstractHelmChartIT {
                     .when()
                     .post(baseRestApiEndpoint + "/api/v1/data-hub/data-validation/policies")
                     .then()
-                    .statusCode(HttpStatus.SC_CREATED);
+                    .statusCode(HttpURLConnection.HTTP_CREATED);
 
             final var body = given().when()
                     .get(baseRestApiEndpoint + "/api/v1/data-hub/data-validation/policies")
                     .then()
-                    .statusCode(HttpStatus.SC_OK)
+                    .statusCode(HttpURLConnection.HTTP_OK)
                     .extract()
                     .body();
             assertThat(body.jsonPath().getList("items")).isNotEmpty();

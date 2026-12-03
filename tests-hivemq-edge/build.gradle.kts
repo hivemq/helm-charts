@@ -53,6 +53,7 @@ testing {
                 implementation(libs.hivemq.mqttClient)
                 runtimeOnly(libs.logback.classic)
                 implementation(libs.rest.assured)
+                implementation(libs.rest.assured.jsonPath)
                 implementation(libs.slf4j.api)
             }
             targets.configureEach {

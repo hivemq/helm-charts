@@ -4,12 +4,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.hivemq.helmcharts.AbstractHelmChartIT;
 import com.hivemq.helmcharts.util.K8sUtil;
 import io.restassured.RestAssured;
-import org.apache.http.HttpStatus;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Timeout;
 
+import java.net.HttpURLConnection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -69,7 +69,7 @@ abstract class AbstractHelmMonitoringIT extends AbstractHelmChartIT {
                         .then()
                         .log()
                         .all(true)
-                        .statusCode(HttpStatus.SC_OK)
+                        .statusCode(HttpURLConnection.HTTP_OK)
                         .extract()
                         .as(PrometheusResponse.class);
                 assertResponse.accept(response);
@@ -92,7 +92,7 @@ abstract class AbstractHelmMonitoringIT extends AbstractHelmChartIT {
                         .then()
                         .log()
                         .all(true)
-                        .statusCode(HttpStatus.SC_OK)
+                        .statusCode(HttpURLConnection.HTTP_OK)
                         .body(containsString("\"title\":\"%s\"".formatted(dashboardTitle)));
             }
         });
