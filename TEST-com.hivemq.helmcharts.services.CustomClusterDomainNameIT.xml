@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.hivemq.helmcharts.services.CustomClusterDomainNameIT" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-03T17:47:41.485Z" hostname="runnervm5g69j" time="116.671">
+<testsuite name="com.hivemq.helmcharts.services.CustomClusterDomainNameIT" tests="2" skipped="0" failures="1" errors="0" timestamp="2026-12-04T08:13:01.752Z" hostname="runnervm5g69j" time="529.856">
   <properties/>
-  <testcase name="whenK8sHasCustomClusterDomainName_thenServicesAreRunning()" classname="com.hivemq.helmcharts.services.CustomClusterDomainNameIT" time="101.138"/>
+  <testcase name="whenK8sHasCustomClusterDomainName_thenServicesAreRunning()" classname="com.hivemq.helmcharts.services.CustomClusterDomainNameIT" time="332.792">
+    <failure message="java.util.concurrent.TimeoutException: whenK8sHasCustomClusterDomainName_thenServicesAreRunning() timed out after 5 minutes" type="java.util.concurrent.TimeoutException">java.util.concurrent.TimeoutException: whenK8sHasCustomClusterDomainName_thenServicesAreRunning() timed out after 5 minutes
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	Suppressed: io.fabric8.kubernetes.client.KubernetesClientException: An error has occurred.
+		at io.fabric8.kubernetes.client.KubernetesClientException.launderThrowable(KubernetesClientException.java:109)
+		at io.fabric8.kubernetes.client.KubernetesClientException.launderThrowable(KubernetesClientException.java:102)
+		at io.fabric8.kubernetes.client.utils.Utils.waitUntilReady(Utils.java:179)
+		at io.fabric8.kubernetes.client.dsl.internal.BaseOperation.waitUntilCondition(BaseOperation.java:1045)
+		at io.fabric8.kubernetes.client.dsl.internal.BaseOperation.waitUntilCondition(BaseOperation.java:101)
+		at com.hivemq.helmcharts.util.K8sUtil.waitForHiveMQPlatformState(K8sUtil.java:606)
+		at com.hivemq.helmcharts.util.K8sUtil.waitForHiveMQPlatformStateRunning(K8sUtil.java:619)
+		at com.hivemq.helmcharts.AbstractHelmChartIT.installPlatformChartAndWaitToBeRunning(AbstractHelmChartIT.java:156)
+		at com.hivemq.helmcharts.AbstractHelmChartIT.installPlatformChartAndWaitToBeRunning(AbstractHelmChartIT.java:151)
+		at com.hivemq.helmcharts.services.CustomClusterDomainNameIT.whenK8sHasCustomClusterDomainName_thenServicesAreRunning(CustomClusterDomainNameIT.java:27)
+	Caused by: java.lang.InterruptedException
+		at java.base/java.util.concurrent.CompletableFuture.reportGet(CompletableFuture.java:430)
+		at java.base/java.util.concurrent.CompletableFuture.get(CompletableFuture.java:2117)
+		at io.fabric8.kubernetes.client.utils.Utils.waitUntilReady(Utils.java:165)
+		... 7 more
+</failure>
+  </testcase>
+  <testcase name="whenK8sHasCustomClusterDomainName_thenServicesAreRunning()" classname="com.hivemq.helmcharts.services.CustomClusterDomainNameIT" time="85.07"/>
 </testsuite>
