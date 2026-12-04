@@ -38,6 +38,20 @@
                 "helm-label: 'latest-\\d+'\\s+helm-version: '(?<currentValue>v\\d+\\.\\d+\\.\\d+)'",
             ],
         },
+        {
+            customType: 'regex',
+            description: 'Pinned helm-unittest plugin version installed by the helm-unittest-coverage action',
+            datasourceTemplate: 'github-releases',
+            depNameTemplate: 'helm-unittest/helm-unittest',
+            versioningTemplate: 'semver',
+            extractVersionTemplate: '^v(?<version>.*)$',
+            managerFilePatterns: [
+                '/^\\.github/actions/helm-unittest-coverage/action\\.yml$/',
+            ],
+            matchStrings: [
+                'HELM_UNITTEST_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)',
+            ],
+        },
     ],
     packageRules: [
         {
