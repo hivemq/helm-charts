@@ -31,9 +31,9 @@ jobs:
 
       - name: Unit Test
         if: always()
-        run: |
-          helm plugin install https://github.com/helm-unittest/helm-unittest.git --verify=false
-          helm unittest "./charts/hivemq-swarm" -f ./tests/**/*_test.yaml
+        uses: ./.github/actions/helm-unittest-coverage
+        with:
+          chart: hivemq-swarm
 
       - name: Check manifests are up-to-date
         if: always()

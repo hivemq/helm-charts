@@ -100,6 +100,27 @@ jobs:
               - 'tests-hivemq-platform-operator/**'
           list-files: csv
 
+  verify-changes:
+    name: Unit test tooling changes
+    runs-on: ubuntu-latest
+    outputs:
+      should-run: ${{ steps.changes.outputs.modified }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for relevant changes
+        id: changes
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          filters: |
+            modified:
+              - '.github/actions/helm-unittest-coverage/**'
+              - 'scripts/helm-unittest.sh'
+          list-files: csv
+
   helm-image-changes:
     name: Helm test image changes
     runs-on: ubuntu-latest
@@ -125,8 +146,15 @@ jobs:
 
   edge-verify-tests:
     name: Edge verify tests
-    needs: edge-changes
-    if: needs.edge-changes.outputs.should-run == 'true'
+    needs:
+      - edge-changes
+      - verify-changes
+    if: >
+      needs.edge-changes.outputs.should-run == 'true' ||
+      needs.verify-changes.outputs.should-run == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/edge-verify.yml
     secrets: inherit
 
@@ -147,8 +175,15 @@ jobs:
 
   swarm-verify-tests:
     name: Swarm verify tests
-    needs: swarm-changes
-    if: needs.swarm-changes.outputs.should-run == 'true'
+    needs:
+      - swarm-changes
+      - verify-changes
+    if: >
+      needs.swarm-changes.outputs.should-run == 'true' ||
+      needs.verify-changes.outputs.should-run == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/swarm-verify.yml
     secrets: inherit
 
@@ -157,9 +192,14 @@ jobs:
     needs:
       - platform-changes
       - platform-operator-changes
+      - verify-changes
     if: >
       needs.platform-changes.outputs.should-run == 'true' ||
-      needs.platform-operator-changes.outputs.should-run == 'true'
+      needs.platform-operator-changes.outputs.should-run == 'true' ||
+      needs.verify-changes.outputs.should-run == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/platform-verify.yml
     secrets: inherit
 
