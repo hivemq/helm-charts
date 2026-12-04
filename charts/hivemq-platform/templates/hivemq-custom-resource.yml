@@ -1,10 +1,7 @@
-{{- $hasKeystore := ( include "hivemq-platform.has-keystore" . ) -}}
-{{- $hasLicense := ( include "hivemq-platform.has-license" . ) -}}
+{{- $statefulSetPatch := include "hivemq-platform.statefulset-patch" . | fromJson -}}
+{{- include "hivemq-platform.validate-statefulset-patch" (dict "root" . "patch" $statefulSetPatch) -}}
 {{- include "hivemq-platform.validate-data-intelligence" . -}}
 {{- include "hivemq-platform.add-persistence-volumes" . -}}
-{{- $hasDataIntelligenceConnectionString := ( include "hivemq-platform.has-data-intelligence-connection-string" . ) -}}
-{{- $hasAdditionalVolumes := ( include "hivemq-platform.has-additional-volumes" . ) -}}
-{{- $hasAdditionalVolumeMounts := ( include "hivemq-platform.has-additional-volume-mounts" . ) -}}
 {{- $metricsPort := ( include "hivemq-platform.metrics-port" . ) -}}
 {{- $metricsContainerPortName := ( include "hivemq-platform.metrics-port-name" . ) -}}
 {{- $hasMetricService := ( include "hivemq-platform.has-default-metrics-service" . ) -}}
@@ -74,6 +71,19 @@ spec:
   statefulSet:
     {{- if .Values.config.overrideStatefulSet -}}
     {{ .Values.config.overrideStatefulSet | nindent 3 }}
+    {{- else if $statefulSetPatch }}
+    {{- $generated := include "hivemq-platform.statefulset" . | fromYaml }}
+    {{- if hasKey $generated "Error" }}
+    {{- fail (printf "\nThe generated StatefulSet is not valid YAML, so the `config.patchStatefulSet` value cannot be applied: %s" (get $generated "Error")) }}
+    {{- end }}
+    {{- include "hivemq-platform.validate-statefulset-patch-kinds" (dict "patch" $statefulSetPatch "generated" $generated "path" "") }}
+    {{- $statefulSet := mergeOverwrite $generated $statefulSetPatch }}
+    {{- include "hivemq-platform.remove-patched-null-values" (dict "patch" $statefulSetPatch "target" $statefulSet) }}
+    {{- $podSecurityContext := dig "spec" "template" "spec" "securityContext" dict $statefulSet }}
+    {{- if and (kindIs "map" $podSecurityContext) (deepEqual true (dig "runAsNonRoot" false $podSecurityContext)) }}
+    {{- include "hivemq-platform.validate-run-as-user-security-context" $podSecurityContext }}
+    {{- end }}
+    {{- toYaml $statefulSet | nindent 4 }}
     {{- else -}}
     {{ include "hivemq-platform.statefulset" . }}
     {{- end }}
