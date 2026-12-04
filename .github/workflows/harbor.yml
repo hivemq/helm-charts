@@ -88,7 +88,7 @@ jobs:
         if: ${{ env.sign_chart == 'true' }}
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v2.6.5
+          cosign-release: v2.6.6
 
       - name: Sign HiveMQ Platform Operator Helm chart
         if: ${{ env.sign_chart == 'true' }}
