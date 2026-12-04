@@ -30,12 +30,17 @@ jobs:
           helm lint charts/hivemq-platform
           helm lint charts/hivemq-platform-operator
 
-      - name: Unit Test
+      - name: Unit Test HiveMQ Platform Operator
         if: always()
-        run: |
-          helm plugin install https://github.com/helm-unittest/helm-unittest.git --verify=false
-          helm unittest "./charts/hivemq-platform-operator" -f ./tests/**/*_test.yaml
-          helm unittest "./charts/hivemq-platform" -f ./tests/**/*_test.yaml
+        uses: ./.github/actions/helm-unittest-coverage
+        with:
+          chart: hivemq-platform-operator
+
+      - name: Unit Test HiveMQ Platform
+        if: always()
+        uses: ./.github/actions/helm-unittest-coverage
+        with:
+          chart: hivemq-platform
 
       - name: Check manifests are up-to-date
         if: always()

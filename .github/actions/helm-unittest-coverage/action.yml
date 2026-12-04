@@ -1,0 +1,103 @@
+name: 'Helm Unit Tests with Coverage'
+description: 'Runs the helm-unittest plugin for one chart with template code coverage, uploads the Cobertura report and posts the coverage table as a sticky pull request comment'
+inputs:
+  chart:
+    description: 'Chart directory name below charts/ (e.g. hivemq-platform)'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up helm-unittest
+      shell: bash
+      env:
+        HELM_UNITTEST_VERSION: 1.3.0
+      run: |
+        INSTALLED_VERSION=$(helm plugin list | awk '$1 == "unittest" {print $2}')
+        if [ "${INSTALLED_VERSION}" != "${HELM_UNITTEST_VERSION}" ]; then
+          if [ -n "${INSTALLED_VERSION}" ]; then
+            helm plugin uninstall unittest
+          fi
+          helm plugin install https://github.com/helm-unittest/helm-unittest.git --version "${HELM_UNITTEST_VERSION}" --verify=false
+        fi
+
+    - name: Run unit tests with coverage
+      id: unittest
+      shell: bash
+      env:
+        CHART: ${{ inputs.chart }}
+        COVERAGE_DIR: ${{ runner.temp }}/coverage
+      run: |
+        set -o pipefail
+        mkdir -p "${COVERAGE_DIR}"
+        STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
+        rc=0
+        scripts/helm-unittest.sh "${CHART}" 2> "${STDERR_LOG}" | tee "${COVERAGE_DIR}/${CHART}.log" || rc=$?
+        echo "::group::helm unittest stderr ($(wc -l < "${STDERR_LOG}" | tr -d ' ') lines)"
+        cat "${STDERR_LOG}"
+        echo "::endgroup::"
+        exit "${rc}"
+
+    - name: Write coverage comment
+      id: comment
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        CHART: ${{ inputs.chart }}
+        COVERAGE_DIR: ${{ runner.temp }}/coverage
+        TEST_OUTCOME: ${{ steps.unittest.outcome }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        LOG="${COVERAGE_DIR}/${CHART}.log"
+        COMMENT="${COVERAGE_DIR}/${CHART}.md"
+        if ! grep -q '^### Coverage' "${LOG}"; then
+          if [ "${TEST_OUTCOME}" = "success" ]; then
+            echo "No coverage table found in ${LOG}"
+            exit 1
+          fi
+          {
+            echo "### Helm unit test coverage: \`${CHART}\`"
+            echo
+            echo "No coverage for ${HEAD_SHA}: the unit tests failed before the coverage was rendered."
+          } > "${COMMENT}"
+          echo "has-report=false" >> "${GITHUB_OUTPUT}"
+          exit 0
+        fi
+        {
+          echo "### Helm unit test coverage: \`${CHART}\`"
+          echo
+          echo "Measured on ${HEAD_SHA} merged into \`${BASE_REF}\`"
+          echo
+          echo '```'
+          awk '/^### Coverage/ {in_table=1; next} in_table && !NF && printed {exit} in_table && NF {print; printed=1} /^ALL FILES/ {exit}' "${LOG}"
+          echo '```'
+          for SECTION in 'Templates skipped (parse error)' 'Uncovered lines'; do
+            if grep -q "^${SECTION}:" "${LOG}"; then
+              echo
+              echo "<details><summary>${SECTION}</summary>"
+              echo
+              echo '```'
+              awk -v section="${SECTION}:" '$0 == section {found=1; next} found && ($0 == "Templates skipped (parse error):" || $0 == "Uncovered lines:") {exit} found && NF' "${LOG}"
+              echo '```'
+              echo '</details>'
+            fi
+          done
+        } > "${COMMENT}"
+        echo "has-report=true" >> "${GITHUB_OUTPUT}"
+
+    - name: Upload coverage report
+      if: ${{ !cancelled() && steps.comment.outputs.has-report == 'true' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: helm-unittest-coverage-${{ inputs.chart }}
+        path: ${{ runner.temp }}/coverage/${{ inputs.chart }}.xml
+        if-no-files-found: error
+        retention-days: 5
+
+    - name: Post coverage comment
+      if: ${{ !cancelled() && steps.comment.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository }}
+      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      with:
+        header: helm-unittest-coverage-${{ inputs.chart }}
+        path: ${{ runner.temp }}/coverage/${{ inputs.chart }}.md
