@@ -204,8 +204,8 @@ Usage: {{ include "hivemq-platform.default-hivemq-configuration" . }}
     {{- $clusteringPort := include "hivemq-platform.data-intelligence-clustering-port" . }}
     <log-based>
       <enabled>true</enabled>
-      {{- if and (hasKey $clustering "dataLayerEnabled") (not $clustering.dataLayerEnabled) }}
-      <data-layer-enabled>false</data-layer-enabled>
+      {{- if kindIs "bool" $clustering.dataLayerEnabled }}
+      <data-layer-enabled>{{ $clustering.dataLayerEnabled }}</data-layer-enabled>
       {{- end }}
       <bind-port>{{ $clusteringPort }}</bind-port>
       <initial-members>
