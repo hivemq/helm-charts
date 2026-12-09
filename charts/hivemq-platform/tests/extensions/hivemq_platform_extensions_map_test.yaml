@@ -326,27 +326,25 @@ tests:
 
   # The test below verifies the documented contract: when a values file contains duplicate keys in
   # `extensionMap`, real Helm accepts the file and the last duplicate wins (overwrite semantics).
-  # It is skipped due to https://github.com/helm-unittest/helm-unittest/issues/848
-  # (helm-unittest's strict YAML parser rejects duplicate keys at parse time, before templates run).
   # Real Helm behavior can be verified manually with:
   #   helm template t ./charts/hivemq-platform \
   #     -f charts/hivemq-platform/tests/extensions/extension-map-duplicated-values.yaml
   # The output contains a single `hivemq-tracing-extension` entry with values from the last duplicate
   # (`enabled: false`, `secretName: my-tracing-extension-secret-name`).
-  #- it: with duplicated extension keys in extensionMap, last duplicate takes precedence
-  #  values:
-  #    - extension-map-duplicated-values.yaml
-  #  asserts:
-  #    - lengthEqual:
-  #        path: spec.extensions
-  #        count: 1
-  #    - contains:
-  #        path: spec.extensions
-  #        content:
-  #          id: hivemq-tracing-extension
-  #          enabled: false
-  #          supportsHotReload: false
-  #          secretName: my-tracing-extension-secret-name
-  #          extensionUri: preinstalled
-  #    - notExists:
-  #        path: spec.extensions[0].configMapName
+  - it: with duplicated extension keys in extensionMap, last duplicate takes precedence
+    values:
+      - extension-map-duplicated-values.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.extensions
+          count: 1
+      - contains:
+          path: spec.extensions
+          content:
+            id: hivemq-tracing-extension
+            enabled: false
+            supportsHotReload: false
+            secretName: my-tracing-extension-secret-name
+            extensionUri: preinstalled
+      - notExists:
+          path: spec.extensions[0].configMapName
