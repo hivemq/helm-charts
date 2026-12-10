@@ -4017,6 +4017,7 @@ spec:
                     - "V2_2_0"
                     - "V2_3_0"
                     - "V2_4_0"
+                    - "V2_5_0"
                   type: "string"
                 healthDetails:
                   description: "Human readable details of the current health status"
@@ -4099,6 +4100,7 @@ spec:
                         - "INVALID_POD_CONDITION"
                         - "INVALID_SECRET"
                         - "INVALID_SERVICEACCOUNT_PERMISSION"
+                        - "INVALID_STATEFULSET_CHANGE"
                         - "INVALID_VOLUME_CLAIM_TEMPLATES"
                         - "READY"
                         - "RESTART_EXTENSIONS"
@@ -4147,6 +4149,7 @@ spec:
                     - "INVALID_POD_CONDITION"
                     - "INVALID_SECRET"
                     - "INVALID_SERVICEACCOUNT_PERMISSION"
+                    - "INVALID_STATEFULSET_CHANGE"
                     - "INVALID_VOLUME_CLAIM_TEMPLATES"
                     - "READY"
                     - "RESTART_EXTENSIONS"
