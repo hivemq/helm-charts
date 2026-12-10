@@ -619,6 +619,42 @@ Usage: {{ include "hivemq-platform.default-hivemq-configuration" . }}
         {{- end }}
       </triggers>
       {{- end }}
+      {{- $reservedGroups := $clientLifecycleTopic.reservedGroups }}
+      {{- if $reservedGroups }}
+      <reserved-groups>
+        {{- if (hasKey $reservedGroups "all") }}
+        <all>
+          <enabled>{{ printf "%t" $reservedGroups.all }}</enabled>
+        </all>
+        {{- end }}
+        {{- if (hasKey $reservedGroups "remaining") }}
+        <remaining>
+          <enabled>{{ printf "%t" $reservedGroups.remaining }}</enabled>
+        </remaining>
+        {{- end }}
+      </reserved-groups>
+      {{- end }}
+      {{- if $clientLifecycleTopic.groups }}
+      <groups>
+        {{- range $group := $clientLifecycleTopic.groups }}
+        <group>
+          <name>{{ $group.name | html }}</name>
+          {{- if $group.ids }}
+          <ids>
+            {{- range $id := $group.ids }}
+            <id>{{ $id | html }}</id>
+            {{- end }}
+          </ids>
+          {{- end }}
+          {{- if $group.idPattern }}
+          <id-patterns>
+            <id-pattern>{{ $group.idPattern | html }}</id-pattern>
+          </id-patterns>
+          {{- end }}
+        </group>
+        {{- end }}
+      </groups>
+      {{- end }}
     </client-lifecycle-topic>
     {{- end }}
   </mqtt-addons>

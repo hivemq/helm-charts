@@ -735,6 +735,38 @@
               "description" : "Enables the Client Lifecycle Topic add-on.",
               "type" : "boolean"
             },
+            "groups" : {
+              "description" : "The client groups HiveMQ publishes events for, in the topic `$client-events/<group>/<identifier>/<event>`. A client matches a group by its configured `identifier` and receives an event for every group it matches. Default: no groups.",
+              "items" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "idPattern" : {
+                    "description" : "A Java regular expression that must match the whole identifier of a client that belongs to the group.",
+                    "minLength" : 1,
+                    "type" : "string"
+                  },
+                  "ids" : {
+                    "description" : "The identifiers of the clients that belong to the group.",
+                    "items" : {
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "type" : "array",
+                    "uniqueItems" : true
+                  },
+                  "name" : {
+                    "description" : "The name of the group, used as a topic level. Must be unique in any letter case and must not contain `/`, `+` or `#`. The reserved group names `all` and `remaining` are not allowed in any letter case.",
+                    "pattern" : "^[^/+#]+$",
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "name"
+                ],
+                "type" : "object"
+              },
+              "type" : "array"
+            },
             "identifier" : {
               "description" : "The identifier used in the topic: `client-id` (HiveMQ default) or `username`. Clients that connect without an MQTT username fall back to `client-id`.",
               "enum" : [
@@ -742,6 +774,21 @@
                 "username"
               ],
               "type" : "string"
+            },
+            "reservedGroups" : {
+              "additionalProperties" : false,
+              "description" : "Enables or disables the reserved groups that HiveMQ publishes events for in addition to the configured `groups`.",
+              "properties" : {
+                "all" : {
+                  "description" : "Publishes every event to the `all` group. Default: `false` if at least one group is configured, `true` otherwise.",
+                  "type" : "boolean"
+                },
+                "remaining" : {
+                  "description" : "Publishes the events of clients that match none of the configured groups to the `remaining` group. Default: `true` if at least one group is configured, `false` otherwise.",
+                  "type" : "boolean"
+                }
+              },
+              "type" : "object"
             },
             "triggers" : {
               "additionalProperties" : false,
