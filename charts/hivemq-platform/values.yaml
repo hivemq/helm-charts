@@ -159,6 +159,17 @@ restApi:
 #        server: true
 #        sessionTakenOver: true
 #        unspecified: true
+#    # Defaults: without groups only `all` is enabled, with groups only `remaining` is enabled.
+#    reservedGroups:
+#      all: false
+#      remaining: true
+#    groups:
+#      - name: line-1
+#        ids:
+#          - printing_press
+#          - cnc_1
+#      - name: site-berlin
+#        idPattern: "ber-.+"
 
 # Configures HiveMQ MQTT security options.
 # See https://docs.hivemq.com/hivemq/latest/user-guide/configuration.html#security
