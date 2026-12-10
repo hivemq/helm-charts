@@ -1768,10 +1768,29 @@ Validates the HiveMQ MQTT Add-on values:
    empty `<triggers/>` element is a HiveMQ configuration error that prevents HiveMQ from starting.
  - The `clientDisconnected` trigger given as a map enables at least one initiator, as an empty
    `<client-disconnected/>` element would silently enable every initiator.
+ - The `groups` of the Client Lifecycle Topic add-on use unique names (in any letter case) that are not
+   the reserved group names `all` and `remaining` (in any letter case), and every group defines at least
+   one id or an id pattern. HiveMQ rejects these groups at startup.
 Usage: {{ include "hivemq-platform.validate-mqtt-addons" . }}
 */}}
 {{- define "hivemq-platform.validate-mqtt-addons" -}}
 {{- $clientLifecycleTopic := (.Values.hivemqMqttAddons).clientLifecycleTopic -}}
+{{- if $clientLifecycleTopic -}}
+    {{- $groupNames := list -}}
+    {{- range $group := $clientLifecycleTopic.groups -}}
+        {{- $groupName := lower $group.name -}}
+        {{- if has $groupName (list "all" "remaining") -}}
+            {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group name `%s`, which is reserved. Use `reservedGroups.all` or `reservedGroups.remaining` to configure the reserved groups `all` and `remaining`" $group.name) -}}
+        {{- end -}}
+        {{- if has $groupName $groupNames -}}
+            {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group name `%s` more than once. Group names must be unique in any letter case" $group.name) -}}
+        {{- end -}}
+        {{- $groupNames = append $groupNames $groupName -}}
+        {{- if not (or $group.ids $group.idPattern) -}}
+            {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group `%s` without `ids` or `idPattern`, so no client can match it. Set at least one of `ids` or `idPattern`" $group.name) -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
 {{- if and $clientLifecycleTopic (hasKey $clientLifecycleTopic "triggers") -}}
     {{- $triggers := $clientLifecycleTopic.triggers -}}
     {{- $clientDisconnected := $triggers.clientDisconnected -}}
