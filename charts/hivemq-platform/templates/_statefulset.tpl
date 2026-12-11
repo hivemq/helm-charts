@@ -31,7 +31,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
         spec:
           {{- if .Values.image.pullSecretName }}
           imagePullSecrets:
-            - name: {{ .Values.image.pullSecretName }}
+            - name: {{ .Values.image.pullSecretName | quote }}
           {{- end }}
           {{- if .Values.nodes.podSecurityContext.enabled }}
           {{- $podSecurityContext := .Values.nodes.podSecurityContext }}
@@ -41,8 +41,8 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
             {{- if hasKey $podSecurityContext "fsGroup" }}
             fsGroup: {{ $podSecurityContext.fsGroup }}
             {{- end }}
-            fsGroupChangePolicy: "OnRootMismatch"
-            {{- $filteredPodSecurityContext := omit $podSecurityContext "enabled" "fsGroup" "runAsGroup" "runAsNonRoot" "runAsUser" }}
+            fsGroupChangePolicy: {{ $podSecurityContext.fsGroupChangePolicy | default "OnRootMismatch" | quote }}
+            {{- $filteredPodSecurityContext := omit $podSecurityContext "enabled" "fsGroup" "fsGroupChangePolicy" "runAsGroup" "runAsNonRoot" "runAsUser" }}
             {{- if gt (len $filteredPodSecurityContext) 0 }}
             {{- toYaml $filteredPodSecurityContext | nindent 12 }}
             {{- end }}
@@ -61,7 +61,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
           {{- end }}
           {{- end }}
           {{- if .Values.nodes.serviceAccountName }}
-          serviceAccountName: {{ .Values.nodes.serviceAccountName }}
+          serviceAccountName: {{ .Values.nodes.serviceAccountName | trim | quote }}
           {{- end }}
           containers:
             - name: hivemq
@@ -86,12 +86,12 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                       {{- if not (has $envNameKeystorePassword $envNamesKeyStorePasswordList) }}
                 - name: {{ $envNameKeystorePassword }}
                         {{- if $service.keystorePassword }}
-                  value: {{ $service.keystorePassword | b64dec | trim -}}
+                  value: {{ include "hivemq-platform.decoded-password" (dict "service" $service "key" "keystorePassword") | quote -}}
                         {{- else }}
                   valueFrom:
                     secretKeyRef:
-                      name: {{ $service.keystorePasswordSecretName }}
-                      key: {{ $service.keystorePasswordSecretKey | default "keystore.password" }}
+                      name: {{ $service.keystorePasswordSecretName | quote }}
+                      key: {{ $service.keystorePasswordSecretKey | default "keystore.password" | quote }}
                         {{- end }}
                         {{- $envNamesKeyStorePasswordList = $envNameKeystorePassword | append $envNamesKeyStorePasswordList }}
                       {{- end }}
@@ -100,12 +100,12 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                         {{- if not (has $envNameKeystorePrivatePassword $envNamesKeyStorePrivatePasswordList) }}
                 - name: {{ $envNameKeystorePrivatePassword }}
                           {{- if $service.keystorePrivatePassword }}
-                  value: {{ $service.keystorePrivatePassword | b64dec | trim -}}
+                  value: {{ include "hivemq-platform.decoded-password" (dict "service" $service "key" "keystorePrivatePassword") | quote -}}
                           {{- else }}
                   valueFrom:
                     secretKeyRef:
-                      name: {{ $service.keystorePasswordSecretName }}
-                      key: {{ $service.keystorePrivatePasswordSecretKey }}
+                      name: {{ $service.keystorePasswordSecretName | quote }}
+                      key: {{ $service.keystorePrivatePasswordSecretKey | quote }}
                           {{- end }}
                           {{- $envNamesKeyStorePrivatePasswordList = $envNameKeystorePrivatePassword | append $envNamesKeyStorePrivatePasswordList }}
                         {{- end }}
@@ -115,12 +115,12 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                         {{- if not (has $envNameTruststorePassword $envNamesTrustStoreList) }}
                 - name: {{ $envNameTruststorePassword }}
                           {{- if $service.truststorePassword }}
-                  value: {{ $service.truststorePassword | b64dec | trim -}}
+                  value: {{ include "hivemq-platform.decoded-password" (dict "service" $service "key" "truststorePassword") | quote -}}
                           {{- else }}
                   valueFrom:
                     secretKeyRef:
-                      name: {{ $service.truststorePasswordSecretName }}
-                      key: {{ $service.truststorePasswordSecretKey | default "truststore.password" }}
+                      name: {{ $service.truststorePasswordSecretName | quote }}
+                      key: {{ $service.truststorePasswordSecretKey | default "truststore.password" | quote }}
                           {{- end }}
                           {{- $envNamesTrustStoreList = $envNameTruststorePassword | append $envNamesTrustStoreList }}
                         {{- end }}
@@ -143,14 +143,14 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                 - name: {{ $controlCenterUsernameEnvVar }}
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .name }}
-                      key: {{ .usernameKey }}
+                      name: {{ .name | quote }}
+                      key: {{ .usernameKey | quote }}
                 {{- $controlCenterPasswordEnvVar := (printf "%s_control_center_password" $.Release.Name) }}
                 - name: {{ $controlCenterPasswordEnvVar }}
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .name }}
-                      key: {{ .passwordKey }}
+                      name: {{ .name | quote }}
+                      key: {{ .passwordKey | quote }}
                 {{- end }}
                 {{- end }}
               image: "{{ include "hivemq-platform.image-reference" (dict "repository" .Values.image.repository "name" .Values.image.name "tag" .Values.image.tag "digest" .Values.image.digest) }}"
@@ -186,8 +186,8 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                 limits:
                   cpu: {{ .Values.nodes.resources.cpu | toString | trim | quote }}
                   memory: {{ .Values.nodes.resources.memory | trim | quote }}
-                  {{- with .Values.nodes.resources.ephemeralStorage | quote }}
-                  ephemeral-storage: {{ . | trim }}
+                  {{- with .Values.nodes.resources.ephemeralStorage }}
+                  ephemeral-storage: {{ . | trim | quote }}
                   {{- end }}
                 {{- end }}
                 requests:
@@ -229,7 +229,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
             - name: licenses
               secret:
                 {{- if .Values.license.name }}
-                secretName: {{ .Values.license.name }}
+                secretName: {{ .Values.license.name | quote }}
                 {{- else }}
                 secretName: {{ include "hivemq-platform.default-license-name" . }}
                 {{- end }}
@@ -254,7 +254,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.podScheduling.priorityClassName }}
-          priorityClassName: {{ . }}
+          priorityClassName: {{ . | trim | quote }}
           {{- end }}
       {{- with .Values.nodes.persistentVolumeClaimRetentionPolicy }}
       persistentVolumeClaimRetentionPolicy:

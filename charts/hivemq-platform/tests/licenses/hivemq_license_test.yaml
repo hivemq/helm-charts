@@ -303,6 +303,18 @@ tests:
           count: 1
         template: hivemq-custom-resource.yml
 
+  - it: with an existing numeric broker license name, the license volume uses it as a string
+    set:
+      license.name: "0123"
+    asserts:
+      - contains:
+          path: spec.statefulSet.spec.template.spec.volumes
+          content:
+            name: licenses
+            secret:
+              secretName: "0123"
+        template: hivemq-custom-resource.yml
+
   - it: with no license content set, then validation fails
     set:
       license.create: true

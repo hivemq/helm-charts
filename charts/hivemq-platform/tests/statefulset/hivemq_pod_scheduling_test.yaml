@@ -33,6 +33,22 @@ tests:
           path: spec.statefulSet.spec.template.spec.priorityClassName
           value: "high-priority"
 
+  - it: with numeric priorityClassName set, priorityClassName is rendered as a string
+    set:
+      podScheduling.priorityClassName: "1000"
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.priorityClassName
+          value: "1000"
+
+  - it: with priorityClassName surrounded by whitespace set, priorityClassName is rendered without it
+    set:
+      podScheduling.priorityClassName: " high-priority "
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.priorityClassName
+          value: high-priority
+
   - it: with empty priorityClassName, priorityClassName is not rendered
     set:
       podScheduling.priorityClassName: ""

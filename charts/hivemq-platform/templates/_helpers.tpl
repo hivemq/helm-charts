@@ -860,6 +860,23 @@ Usage: {{ include "hivemq-platform.has-legacy-statefulset-migration" . }}
 {{- end -}}
 
 {{/*
+Decodes the base64 encoded password value of a service and fails when the value is not base64 encoded UTF-8 text.
+Params:
+- service: the service values.
+- key: the name of the password value, for example `keystorePassword`.
+Usage: {{ include "hivemq-platform.decoded-password" (dict "service" $service "key" "keystorePassword") }}
+*/}}
+{{- define "hivemq-platform.decoded-password" -}}
+{{- $encodedPassword := get .service .key | toString | replace "\n" "" | replace "\r" "" -}}
+{{- $password := b64dec $encodedPassword -}}
+{{- $jsonPassword := get (dict "password" $password | toJson | fromJson) "password" -}}
+{{- if or (ne (b64enc $password) $encodedPassword) (ne $password $jsonPassword) -}}
+    {{- fail (printf "\nThe `%s` value for service type `%s` with container port `%v` is not a base64 encoded password" .key .service.type .service.containerPort) -}}
+{{- end -}}
+{{- trim $password -}}
+{{- end -}}
+
+{{/*
 Returns the placeholder/EnvVar name to be used by the `config.xml` file for the key password used by the TLS listeners.
 This can only be used within a range of service values.
 Format:
