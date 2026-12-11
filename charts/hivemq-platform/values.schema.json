@@ -249,6 +249,136 @@
           "description" : "Optional setting to provide the StatefulSetSpec configuration from a file using --set-file config.overrideStateFulSet=your-statefulsetspec.yml.",
           "type" : "string"
         },
+        "patchStatefulSet" : {
+          "description" : "Optional partial statefulSet block of the HiveMQPlatform custom resource (metadata and spec) that is deep-merged over the StatefulSet generated from the chart values. Cannot be combined with config.overrideStatefulSet.",
+          "type" : "object",
+          "properties" : {
+            "metadata" : {
+              "description" : "Metadata of the generated StatefulSet object. Only labels and annotations can be patched.",
+              "type" : "object",
+              "properties" : {
+                "labels" : {
+                  "description" : "Labels merged into the labels of the generated StatefulSet object.",
+                  "type" : [ "object", "null" ],
+                  "additionalProperties" : {
+                    "type" : [ "string", "null" ]
+                  }
+                },
+                "annotations" : {
+                  "description" : "Annotations merged into the annotations of the generated StatefulSet object.",
+                  "type" : [ "object", "null" ],
+                  "additionalProperties" : {
+                    "type" : [ "string", "null" ]
+                  }
+                }
+              },
+              "additionalProperties" : false
+            },
+            "spec" : {
+              "description" : "Partial StatefulSet spec merged over the generated one. Fields the HiveMQ Platform Operator sets itself and lists other values render into cannot be patched.",
+              "type" : "object",
+              "properties" : {
+                "minReadySeconds" : {
+                  "description" : "Minimum number of seconds a new Pod must be ready before it counts as available.",
+                  "type" : [ "integer", "null" ],
+                  "minimum" : 0
+                },
+                "ordinals" : {
+                  "description" : "Ordinals of the StatefulSet Pods, requires Kubernetes 1.27 or later. Can only be set on a fresh installation, and not with HiveMQ Data Intelligence clustering.",
+                  "type" : [ "object", "null" ],
+                  "properties" : {
+                    "start" : {
+                      "description" : "Ordinal of the first StatefulSet Pod.",
+                      "type" : [ "integer", "null" ],
+                      "minimum" : 0
+                    }
+                  },
+                  "additionalProperties" : false
+                },
+                "persistentVolumeClaimRetentionPolicy" : {
+                  "description" : "PersistentVolumeClaim retention policy, merged over nodes.persistentVolumeClaimRetentionPolicy.",
+                  "type" : [ "object", "null" ],
+                  "properties" : {
+                    "whenDeleted" : {
+                      "description" : "What happens to the PersistentVolumeClaims when the StatefulSet is deleted.",
+                      "enum" : [ "Retain", "Delete", null ]
+                    },
+                    "whenScaled" : {
+                      "description" : "What happens to the PersistentVolumeClaims when the StatefulSet is scaled down.",
+                      "enum" : [ "Retain", "Delete", null ]
+                    }
+                  },
+                  "additionalProperties" : false
+                },
+                "selector" : {
+                  "description" : "Set by the HiveMQ Platform Operator, cannot be patched."
+                },
+                "serviceName" : {
+                  "description" : "Headless Service name of the StatefulSet. Neither the chart nor the HiveMQ Platform Operator creates a Service with another name than hivemq-<release>-cluster, so create it yourself for per-Pod DNS names. Immutable, it can only be set on a fresh installation.",
+                  "type" : [ "string", "null" ],
+                  "pattern" : "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+                  "maxLength" : 63
+                },
+                "updateStrategy" : {
+                  "description" : "Set by the HiveMQ Platform Operator, cannot be patched."
+                },
+                "volumeClaimTemplates" : {
+                  "description" : "Cannot be patched, use the volumeClaimTemplates or persistence values."
+                },
+                "replicas" : {
+                  "description" : "Cannot be patched, use the nodes.replicaCount value."
+                },
+                "podManagementPolicy" : {
+                  "description" : "Pod management policy of the StatefulSet. Immutable, it can only be set on a fresh installation.",
+                  "enum" : [ "OrderedReady", "Parallel", null ]
+                },
+                "revisionHistoryLimit" : {
+                  "description" : "Number of StatefulSet revisions to keep. Immutable before Kubernetes 1.33.",
+                  "type" : [ "integer", "null" ],
+                  "minimum" : 0
+                },
+                "template" : {
+                  "description" : "Partial Pod template merged over the generated one.",
+                  "type" : "object",
+                  "properties" : {
+                    "metadata" : {
+                      "description" : "Partial Pod metadata merged over the generated one. Only labels and annotations can be patched.",
+                      "type" : [ "object", "null" ],
+                      "properties" : {
+                        "labels" : {
+                          "description" : "Labels merged into the labels of the generated Pods, except the labels the HiveMQ Platform Operator sets itself (app.kubernetes.io/name, app.kubernetes.io/instance, app.kubernetes.io/version, app.kubernetes.io/managed-by and hivemq-platform).",
+                          "type" : [ "object", "null" ],
+                          "additionalProperties" : {
+                            "type" : [ "string", "null" ]
+                          }
+                        },
+                        "annotations" : {
+                          "description" : "Annotations merged into the annotations of the generated Pods, except the kubernetes-resource-versions annotation the HiveMQ Platform Operator sets itself.",
+                          "type" : [ "object", "null" ],
+                          "additionalProperties" : {
+                            "type" : [ "string", "null" ]
+                          }
+                        }
+                      },
+                      "additionalProperties" : false
+                    },
+                    "spec" : {
+                      "description" : "Partial Pod spec merged over the generated one. Lists replace the generated list as a whole, containers, initContainers and volumes cannot be patched, and tolerations and imagePullSecrets cannot be combined with the podScheduling.tolerations and image.pullSecretName values. Fields the StatefulSet controller or an admission plugin sets itself, fields a StatefulSet does not allow, fields that keep the HiveMQ Platform Operator from managing the Pods and fields behind feature gates that are off by default in all current Kubernetes versions are not accepted. hostUsers needs Kubernetes 1.33 or later, resources and resourceClaims 1.34 or later.",
+                      "type" : "object",
+                      "propertyNames" : {
+                        "$comment" : "Pod spec fields of the HiveMQPlatform CRD (charts/hivemq-platform-operator/crds) that a StatefulSet Pod template accepts and the StatefulSet controller does not set itself, without the fields the Priority and RuntimeClass admission plugins set (overhead, preemptionPolicy, priority), the fields that keep the HiveMQ Platform Operator init app from finding or annotating its Pod (automountServiceAccountToken, hostNetwork, hostnameOverride, setHostnameAsFQDN) and the fields behind feature gates that are off by default in all current Kubernetes versions (evictionResponders, schedulingGroup). Update the list when the CRD changes.",
+                        "enum" : [ "affinity", "containers", "dnsConfig", "dnsPolicy", "enableServiceLinks", "hostAliases", "hostIPC", "hostPID", "hostUsers", "imagePullSecrets", "initContainers", "nodeName", "nodeSelector", "os", "priorityClassName", "readinessGates", "resourceClaims", "resources", "runtimeClassName", "schedulerName", "schedulingGates", "securityContext", "serviceAccountName", "shareProcessNamespace", "terminationGracePeriodSeconds", "tolerations", "topologySpreadConstraints", "volumes" ]
+                      }
+                    }
+                  },
+                  "additionalProperties" : false
+                }
+              },
+              "additionalProperties" : false
+            }
+          },
+          "additionalProperties" : false
+        },
         "platformLicense" : {
           "description" : "Configures the HiveMQ Platform license configuration (license.xml).",
           "properties" : {
@@ -335,7 +465,7 @@
               "type" : "boolean"
             },
             "initialMemberCount" : {
-              "description" : "The number of nodes that form the initial cluster. Required when log-based clustering is enabled and must not exceed the `nodes.replicaCount` value. Cannot be changed for an existing deployment. A value of `1` permanently limits the deployment to a single replica, because running more than one replica requires at least 2 initial members.",
+              "description" : "The number of nodes that form the initial cluster. Required when log-based clustering is enabled and must not exceed the `nodes.replicaCount` value, or the `config.patchStatefulSet.spec.replicas` value when that is set. Cannot be changed for an existing deployment. A value of `1` permanently limits the deployment to a single replica, because running more than one replica requires at least 2 initial members.",
               "minimum" : 1,
               "type" : "integer"
             },

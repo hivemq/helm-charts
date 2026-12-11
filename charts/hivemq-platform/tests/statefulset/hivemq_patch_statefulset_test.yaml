@@ -1,0 +1,832 @@
+suite: HiveMQ Platform - StatefulSet patch tests
+templates:
+  - hivemq-custom-resource.yml
+release:
+  name: test-hivemq-platform
+  namespace: test-hivemq-platform-namespace
+tests:
+
+  - it: with defaults, the StatefulSet has no podManagementPolicy and no StatefulSet metadata
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.podManagementPolicy
+      - notExists:
+          path: spec.statefulSet.metadata
+
+  - it: with a null patch value, the generated StatefulSet is rendered
+    set:
+      config.patchStatefulSet: null
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.podManagementPolicy
+      - equal:
+          path: spec.statefulSet.spec.replicas
+          value: 2
+
+  - it: with a patched podManagementPolicy, the field is added and the generated fields stay
+    set:
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.podManagementPolicy
+          value: Parallel
+      - equal:
+          path: spec.statefulSet.spec.replicas
+          value: 2
+      - equal:
+          path: spec.statefulSet.spec.template.spec.containers[0].name
+          value: hivemq
+      - exists:
+          path: spec.statefulSet.spec.template.spec.containers[0].image
+      - exists:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+      - exists:
+          path: spec.statefulSet.spec.template.spec.containers[0].ports
+
+  - it: with patched StatefulSet fields that have no dedicated value, the fields are rendered
+    set:
+      config.patchStatefulSet.spec.serviceName: custom-headless
+      config.patchStatefulSet.spec.ordinals.start: 1
+      config.patchStatefulSet.spec.revisionHistoryLimit: 3
+      config.patchStatefulSet.spec.minReadySeconds: 10
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.serviceName
+          value: custom-headless
+      - equal:
+          path: spec.statefulSet.spec.ordinals.start
+          value: 1
+      - equal:
+          path: spec.statefulSet.spec.revisionHistoryLimit
+          value: 3
+      - equal:
+          path: spec.statefulSet.spec.minReadySeconds
+          value: 10
+
+  - it: with a patched schedulerName, the Pod template keeps its generated fields
+    set:
+      config.patchStatefulSet.spec.template.spec.schedulerName: custom-scheduler
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.schedulerName
+          value: custom-scheduler
+      - equal:
+          path: spec.statefulSet.spec.template.spec.containers[0].name
+          value: hivemq
+
+  - it: with a patched list, the patched list replaces the generated list
+    set:
+      nodes.podSecurityContext.enabled: true
+      nodes.podSecurityContext.supplementalGroups:
+        - 1000
+        - 2000
+      config.patchStatefulSet.spec.template.spec.securityContext.supplementalGroups:
+        - 3000
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.securityContext.supplementalGroups
+          value:
+            - 3000
+
+  - it: with patched metadata, the StatefulSet object gets the labels and annotations
+    set:
+      config.patchStatefulSet.metadata.labels.backup: enabled
+      config.patchStatefulSet.metadata.annotations.team: platform
+    asserts:
+      - equal:
+          path: spec.statefulSet.metadata.labels.backup
+          value: enabled
+      - equal:
+          path: spec.statefulSet.metadata.annotations.team
+          value: platform
+
+  - it: with a field patched to null, the generated field is removed
+    set:
+      nodes.serviceAccountName: my-service-account
+      config.patchStatefulSet.spec.template.spec.serviceAccountName: null
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.serviceAccountName
+      - equal:
+          path: spec.statefulSet.spec.template.spec.containers[0].name
+          value: hivemq
+
+  - it: with a field patched to null that the generated StatefulSet does not have, no null is rendered
+    set:
+      config.patchStatefulSet.spec.minReadySeconds: null
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.minReadySeconds
+      - equal:
+          path: spec.statefulSet.spec.podManagementPolicy
+          value: Parallel
+
+  - it: with every patched subfield of a map set to null, the map is removed
+    set:
+      config.patchStatefulSet.spec.ordinals.start: null
+      config.patchStatefulSet.spec.template.spec.securityContext.runAsUser: null
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.ordinals
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.securityContext
+
+  - it: with one generated subfield patched to null, the other generated subfields stay
+    set:
+      nodes.podSecurityContext.enabled: true
+      nodes.podSecurityContext.runAsUser: 10000
+      config.patchStatefulSet.spec.template.spec.securityContext.runAsUser: null
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.securityContext.runAsUser
+      - equal:
+          path: spec.statefulSet.spec.template.spec.securityContext.runAsNonRoot
+          value: true
+
+  - it: with a generated map patched to null, the map is removed
+    set:
+      podScheduling.nodeSelector.disktype: ssd
+      config.patchStatefulSet.spec.template.spec.nodeSelector: null
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.nodeSelector
+
+  - it: with a generated Pod label patched to null, the label is removed
+    set:
+      nodes.labels.team: platform
+      nodes.labels.tier: broker
+      config.patchStatefulSet.spec.template.metadata.labels.team: null
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.template.metadata.labels.team
+      - equal:
+          path: spec.statefulSet.spec.template.metadata.labels.tier
+          value: broker
+
+  - it: with a null element in a patched list, the element is removed
+    set:
+      config.patchStatefulSet.spec.template.spec.tolerations:
+        - key: patched
+          operator: Exists
+        - null
+    asserts:
+      - lengthEqual:
+          path: spec.statefulSet.spec.template.spec.tolerations
+          count: 1
+      - equal:
+          path: spec.statefulSet.spec.template.spec.tolerations[0].key
+          value: patched
+
+  - it: with a patched list element whose fields are all null, the element is kept as an empty map
+    set:
+      config.patchStatefulSet.spec.template.spec.tolerations:
+        - key: null
+        - key: patched
+          operator: Exists
+    asserts:
+      - lengthEqual:
+          path: spec.statefulSet.spec.template.spec.tolerations
+          count: 2
+      - equal:
+          path: spec.statefulSet.spec.template.spec.tolerations[0]
+          value: {}
+      - equal:
+          path: spec.statefulSet.spec.template.spec.tolerations[1].key
+          value: patched
+
+  - it: with a map in a patched list element whose fields are all null, the map is kept empty
+    set:
+      config.patchStatefulSet.spec.template.spec.topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: null
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.topologySpreadConstraints[0].labelSelector
+          value: {}
+      - equal:
+          path: spec.statefulSet.spec.template.spec.topologySpreadConstraints[0].topologyKey
+          value: kubernetes.io/hostname
+
+  - it: with an empty map in a patched list element, the empty map is kept
+    set:
+      config.patchStatefulSet.spec.template.spec.topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: {}
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.topologySpreadConstraints[0].labelSelector
+          value: {}
+
+  - it: with nulls nested deeper in a patched list, only the nulls are removed
+    set:
+      config.patchStatefulSet.spec.template.spec.topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - hivemq
+                  - null
+              - null
+              - key: tier
+                operator: Exists
+                values: null
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.topologySpreadConstraints[0].labelSelector.matchExpressions
+          value:
+            - key: app
+              operator: In
+              values:
+                - hivemq
+            - key: tier
+              operator: Exists
+
+  - it: with a patch, generated fields that hold null are kept
+    set:
+      additionalVolumes:
+        - type: projected
+          mountName: proj
+          path: /proj
+          projectedSources: []
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.volumes[0].name
+          value: proj
+      - exists:
+          path: spec.statefulSet.spec.template.spec.volumes[0].projected
+
+  - it: with an empty map outside of a patched list, the empty map changes nothing
+    set:
+      podScheduling.tolerations:
+        - key: generated
+          operator: Exists
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+      config.patchStatefulSet.spec.template.spec.tolerations: {}
+      config.patchStatefulSet.spec.template.spec.dnsConfig: {}
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.tolerations[0].key
+          value: generated
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.dnsConfig
+
+  - it: with a patched non-boolean runAsNonRoot, the patch is rendered for the API server to reject
+    set:
+      config.patchStatefulSet.spec.template.spec.securityContext.runAsNonRoot: "true"
+      config.patchStatefulSet.spec.template.spec.securityContext.runAsUser: 0
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.securityContext.runAsNonRoot
+          value: "true"
+
+  - it: with a patched Pod security context that runs as root with runAsNonRoot, validation fails
+    set:
+      nodes.podSecurityContext.enabled: true
+      config.patchStatefulSet.spec.template.spec.securityContext.runAsUser: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "`runAsNonRoot` is set to `true` but `runAsUser` is set to `0` \\(root\\)"
+
+  - it: with runAsNonRoot patched to false and a generated non-root runAsUser, the patch is rendered
+    set:
+      nodes.podSecurityContext.enabled: true
+      config.patchStatefulSet.spec.template.spec.securityContext.runAsNonRoot: false
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.securityContext.runAsNonRoot
+          value: false
+      - equal:
+          path: spec.statefulSet.spec.template.spec.securityContext.runAsUser
+          value: 10000
+
+  - it: with an overridden StatefulSet and no patch, the override is rendered
+    set:
+      config.overrideStatefulSet: |
+        spec:
+          replicas: 7
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.replicas
+          value: 7
+
+  - it: with both a patch and an overridden StatefulSet, validation fails
+    set:
+      config.overrideStatefulSet: "spec: {}"
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot be combined with the `config.overrideStatefulSet` value"
+
+  - it: with a patch of empty maps and an overridden StatefulSet, the override is rendered
+    set:
+      config.overrideStatefulSet: |
+        spec:
+          replicas: 7
+      config.patchStatefulSet.spec: {}
+      config.patchStatefulSet.metadata: {}
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.replicas
+          value: 7
+
+  - it: with a patch that only removes a field and an overridden StatefulSet, validation fails
+    set:
+      config.overrideStatefulSet: "spec: {}"
+      config.patchStatefulSet.spec.minReadySeconds: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot be combined with the `config.overrideStatefulSet` value"
+
+  - it: with a patch and a generated StatefulSet that is not valid YAML, validation fails
+    set:
+      config.overrideInitContainers: "- name: [broken"
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - failedTemplate:
+          errorPattern: "The generated StatefulSet is not valid YAML, so the `config.patchStatefulSet` value cannot be applied"
+
+  - it: with a patch key outside metadata and spec, schema validation fails
+    set:
+      config.patchStatefulSet.podManagementPolicy: Parallel
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched metadata key other than labels and annotations, schema validation fails
+    set:
+      config.patchStatefulSet.metadata.finalizers:
+        - backup.example.com/hold
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with an unknown podManagementPolicy, schema validation fails
+    set:
+      config.patchStatefulSet.spec.podManagementPolicy: parallel
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a null patched Pod template, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a null patched Pod spec, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a misspelled StatefulSet spec field, schema validation fails
+    set:
+      config.patchStatefulSet.spec.podManagmentPolicy: Parallel
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a misspelled Pod template field, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.specs.schedulerName: custom-scheduler
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a non-string patched label, schema validation fails
+    set:
+      config.patchStatefulSet.metadata.labels.backup: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a negative patched start ordinal, schema validation fails
+    set:
+      config.patchStatefulSet.spec.ordinals.start: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a misspelled ordinals field, schema validation fails
+    set:
+      config.patchStatefulSet.spec.ordinals.starts: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched serviceName that is not a DNS label, schema validation fails
+    set:
+      config.patchStatefulSet.spec.serviceName: Not_A_DNS_Label
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched serviceName that starts with a digit, schema validation fails
+    set:
+      config.patchStatefulSet.spec.serviceName: 1headless
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with an empty patched serviceName, schema validation fails
+    set:
+      config.patchStatefulSet.spec.serviceName: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a misspelled Pod spec field, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.topologySpreadConstraint:
+        - maxSkew: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod metadata key other than labels and annotations, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.name: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with an unknown PersistentVolumeClaim retention policy, schema validation fails
+    set:
+      config.patchStatefulSet.spec.persistentVolumeClaimRetentionPolicy.whenDeleted: Keep
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod hostname that the StatefulSet controller sets itself, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.hostname: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod restartPolicy that a StatefulSet does not allow, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.restartPolicy: OnFailure
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod priority that an admission plugin sets itself, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.priority: 1000
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod preemptionPolicy that an admission plugin sets itself, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.preemptionPolicy: Never
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod overhead that an admission plugin sets itself, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.overhead.cpu: 250m
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod automountServiceAccountToken that the init app needs, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod hostNetwork that changes the hostname the init app needs, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.hostNetwork: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod hostnameOverride that changes the hostname the init app needs, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.hostnameOverride: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod setHostnameAsFQDN that changes the hostname the init app needs, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.setHostnameAsFQDN: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched Pod schedulingGroup behind a feature gate that is off by default, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.schedulingGroup.podGroupName: hivemq
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with patched Pod evictionResponders behind a feature gate that is off by default, schema validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.evictionResponders:
+        - name: hivemq
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
+
+  - it: with a patched updateStrategy, validation fails
+    set:
+      config.patchStatefulSet.spec.updateStrategy.type: RollingUpdate
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.updateStrategy`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched selector, validation fails
+    set:
+      config.patchStatefulSet.spec.selector.matchLabels.app: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.selector`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched terminationGracePeriodSeconds, validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.terminationGracePeriodSeconds: 30
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.terminationGracePeriodSeconds`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a terminationGracePeriodSeconds patched to zero, validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.terminationGracePeriodSeconds: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.terminationGracePeriodSeconds`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched Pod label app.kubernetes.io/name, validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.labels:
+        app.kubernetes.io/name: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.metadata.labels.app.kubernetes.io/name`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched Pod label app.kubernetes.io/instance, validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.labels:
+        app.kubernetes.io/instance: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.metadata.labels.app.kubernetes.io/instance`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched Pod label app.kubernetes.io/version, validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.labels:
+        app.kubernetes.io/version: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.metadata.labels.app.kubernetes.io/version`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched Pod label app.kubernetes.io/managed-by, validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.labels:
+        app.kubernetes.io/managed-by: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.metadata.labels.app.kubernetes.io/managed-by`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched Pod label hivemq-platform, validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.labels:
+        hivemq-platform: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.metadata.labels.hivemq-platform`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched Pod annotation kubernetes-resource-versions, validation fails
+    set:
+      config.patchStatefulSet.spec.template.metadata.annotations:
+        kubernetes-resource-versions: custom
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.metadata.annotations.kubernetes-resource-versions`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a Pod label hivemq-platform patched to null, the patch is rendered
+    set:
+      config.patchStatefulSet.spec.template.metadata.labels:
+        hivemq-platform: null
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.template.metadata
+
+  - it: with an updateStrategy patched to an empty string, validation fails
+    set:
+      config.patchStatefulSet.spec.updateStrategy: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.updateStrategy`, as the HiveMQ Platform Operator sets it itself"
+
+  - it: with a patched updateStrategy made of empty maps, the patch is rendered
+    set:
+      config.patchStatefulSet.spec.updateStrategy.rollingUpdate: {}
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.podManagementPolicy
+          value: Parallel
+      - notExists:
+          path: spec.statefulSet.spec.updateStrategy
+
+  - it: with an empty patched updateStrategy, the patch is rendered
+    set:
+      config.patchStatefulSet.spec.updateStrategy: {}
+      config.patchStatefulSet.spec.podManagementPolicy: Parallel
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.podManagementPolicy
+          value: Parallel
+
+  - it: with a patched replicas, validation fails
+    set:
+      config.patchStatefulSet.spec.replicas: 5
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.replicas`, use the `nodes.replicaCount` value instead"
+
+  - it: with replicas patched to null, validation fails
+    set:
+      config.patchStatefulSet.spec.replicas: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.replicas`, use the `nodes.replicaCount` value instead"
+
+  - it: with patched volumeClaimTemplates, validation fails
+    set:
+      config.patchStatefulSet.spec.volumeClaimTemplates:
+        - metadata:
+            name: data
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.volumeClaimTemplates`, as the patched list would replace the generated list that other chart values render into. Use the `volumeClaimTemplates` or `persistence` values"
+
+  - it: with patched containers, validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.containers:
+        - name: hivemq
+          image: custom/hivemq:1
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.containers`, as the patched list would replace the generated list that other chart values render into. Use the `nodes` and `additionalContainers` values"
+
+  - it: with patched initContainers, validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.initContainers:
+        - name: init
+          image: busybox
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.initContainers`, as the patched list would replace the generated list that other chart values render into. Use the `additionalInitContainers` or `config.overrideInitContainers` values"
+
+  - it: with patched volumes, validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.volumes:
+        - name: scratch
+          emptyDir: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.volumes`, as the patched list would replace the generated list that other chart values render into. Use the `additionalVolumes` value"
+
+  - it: with containers patched to null, validation fails
+    set:
+      config.patchStatefulSet.spec.template.spec.containers: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.containers`, as the patched list would replace the generated list that other chart values render into. Use the `nodes` and `additionalContainers` values"
+
+  - it: with patched imagePullSecrets and the image.pullSecretName value, validation fails
+    set:
+      image.pullSecretName: registry-creds
+      config.patchStatefulSet.spec.template.spec.imagePullSecrets:
+        - name: other-creds
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.imagePullSecrets` together with the `image.pullSecretName` value"
+
+  - it: with patched imagePullSecrets and no image.pullSecretName value, the patch is rendered
+    set:
+      config.patchStatefulSet.spec.template.spec.imagePullSecrets:
+        - name: registry-creds
+        - name: other-creds
+    asserts:
+      - lengthEqual:
+          path: spec.statefulSet.spec.template.spec.imagePullSecrets
+          count: 2
+
+  - it: with patched tolerations and the podScheduling.tolerations value, validation fails
+    set:
+      podScheduling.tolerations:
+        - key: generated
+          operator: Exists
+      config.patchStatefulSet.spec.template.spec.tolerations:
+        - key: patched
+          operator: Exists
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value cannot set `spec.template.spec.tolerations` together with the `podScheduling.tolerations` value"
+
+  - it: with patched tolerations and no podScheduling.tolerations value, the patch is rendered
+    set:
+      config.patchStatefulSet.spec.template.spec.tolerations:
+        - key: patched
+          operator: Exists
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.tolerations
+          value:
+            - key: patched
+              operator: Exists
+
+  - it: with a patched map where the generated StatefulSet has a list, validation fails
+    set:
+      nodes.podSecurityContext.enabled: true
+      nodes.podSecurityContext.supplementalGroups:
+        - 1000
+      config.patchStatefulSet.spec.template.spec.securityContext.supplementalGroups.group: 2000
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value sets `spec.template.spec.securityContext.supplementalGroups` to a map, but the generated StatefulSet has a list there"
+
+  - it: with a patched list where the generated StatefulSet has a map, validation fails
+    set:
+      podScheduling.affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/os
+                    operator: In
+                    values:
+                      - linux
+      config.patchStatefulSet.spec.template.spec.affinity:
+        - nodeAffinity: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value sets `spec.template.spec.affinity` to a list, but the generated StatefulSet has a map there"
+
+  - it: with a patched scalar where the generated StatefulSet has a list, validation fails
+    set:
+      nodes.podSecurityContext.enabled: true
+      nodes.podSecurityContext.supplementalGroups:
+        - 1000
+      config.patchStatefulSet.spec.template.spec.securityContext.supplementalGroups: 2000
+    asserts:
+      - failedTemplate:
+          errorPattern: "`config.patchStatefulSet` value sets `spec.template.spec.securityContext.supplementalGroups` to a scalar, but the generated StatefulSet has a list there"
+
+  - it: with Data Intelligence clustering and a patched serviceName, validation fails
+    set:
+      dataIntelligence.clustering.enabled: true
+      dataIntelligence.clustering.initialMemberCount: 2
+      config.patchStatefulSet.spec.serviceName: my-headless
+    asserts:
+      - failedTemplate:
+          errorPattern: "HiveMQ Data Intelligence clustering cannot be combined with a `config.patchStatefulSet` value that changes `spec.serviceName` or `spec.ordinals.start`"
+
+  - it: with Data Intelligence clustering and patched ordinals, validation fails
+    set:
+      dataIntelligence.clustering.enabled: true
+      dataIntelligence.clustering.initialMemberCount: 2
+      config.patchStatefulSet.spec.ordinals.start: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: "HiveMQ Data Intelligence clustering cannot be combined with a `config.patchStatefulSet` value that changes `spec.serviceName` or `spec.ordinals.start`"
+
+  - it: with Data Intelligence clustering and the default serviceName patched, the patch is rendered
+    set:
+      dataIntelligence.clustering.enabled: true
+      dataIntelligence.clustering.initialMemberCount: 2
+      config.patchStatefulSet.spec.serviceName: hivemq-test-hivemq-platform-cluster
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: with Data Intelligence clustering and the ordinals patched to start at zero, the patch is rendered
+    set:
+      dataIntelligence.clustering.enabled: true
+      dataIntelligence.clustering.initialMemberCount: 2
+      config.patchStatefulSet.spec.ordinals.start: 0
+    asserts:
+      - notFailedTemplate: {}

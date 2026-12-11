@@ -537,6 +537,24 @@ config:
   # Inlines the StatefulSet configuration and overrides the default StatefulSet.
   # WARNING: When this configuration option is used, all other configuration options for the StatefulSetSpec configuration are ignored.
   overrideStatefulSet: ""
+  # Patches the StatefulSet generated from the other values, for StatefulSet and Pod fields without a dedicated value,
+  # with a partial `statefulSet` block of the HiveMQPlatform custom resource (`metadata` and `spec`), for example:
+  #   patchStatefulSet:
+  #     spec:
+  #       podManagementPolicy: Parallel
+  # Maps are merged key by key, lists replace the generated list, and `null` removes a field. Do not set a field to an
+  # empty or default value such as `minReadySeconds: 0`, remove it with `null` instead, and write quantities in
+  # canonical form (`cpu: 1`, not `1000m`). Otherwise the HiveMQ Platform Operator detects a change on every
+  # reconciliation and can restart the Pods again and again.
+  # Some Helm versions lose a `null` with `--reuse-values` or in a parent chart's values, so pass the patch with `-f` on
+  # every installation and upgrade.
+  # The installation fails with an explanation when the patch sets a field it must not, such as `spec.replicas`, or is
+  # combined with `config.overrideStatefulSet`.
+  # WARNING: `podManagementPolicy`, `serviceName`, `ordinals.start` and, before Kubernetes 1.33, `revisionHistoryLimit`
+  #          can only be set on a fresh installation. The HiveMQ Platform Operator 2.5.0 and later refuse a later change
+  #          with an ERROR status until it is reverted. Earlier versions apply a changed `ordinals.start`, which
+  #          replaces the Pods outside the new range with new Pods on new PersistentVolumeClaims.
+  patchStatefulSet: {}
   # Inlines an init container configuration and adds it to the StatefulSet
   # WARNING: This value is now marked as `deprecated` and will be removed in future releases.
   #          Please, consider using `additionalInitContainers` value instead.
@@ -901,7 +919,8 @@ dataIntelligence:
     # Enables log-based clustering. This is required for a connection to HiveMQ Data Intelligence.
     enabled: false
     # The number of nodes that form the initial cluster. Required when log-based clustering is enabled
-    # and must not exceed the `nodes.replicaCount` value. Cannot be changed for an existing deployment.
+    # and must not exceed the `nodes.replicaCount` value, or the `config.patchStatefulSet.spec.replicas`
+    # value when that is set. Cannot be changed for an existing deployment.
     # A value of `1` permanently limits the deployment to a single replica, because running more than
     # one replica requires at least 2 initial members.
     #initialMemberCount: 2
