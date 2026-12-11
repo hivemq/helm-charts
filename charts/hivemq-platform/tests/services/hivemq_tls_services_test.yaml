@@ -122,6 +122,36 @@ tests:
                   targetPort: mqtts-1884
                   port: 1884
 
+  - it: with a secure mutual TLS MQTT service enabled, using keystorePassword, keystorePrivatePassword and truststorePassword with YAML syntax
+    set:
+      services:
+        - type: mqtt
+          exposed: true
+          containerPort: 1884
+          keystoreSecretName: "mqtt-secret"
+          keystoreSecretKey: "keystore.jks"
+          keystorePassword: "c2VjcmV0ICMx" # secret #1
+          keystorePrivatePassword: "JmFuY2hvcg==" # &anchor
+          truststoreSecretName: "truststore-secret"
+          truststoreSecretKey: "truststore.jks"
+          truststorePassword: "MTIzNDU2" # 123456
+    asserts:
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_mqtt-secret_keystore_pass
+            value: "secret #1"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_mqtt-secret_keystore_private_pass
+            value: "&anchor"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_truststore-secret_truststore_pass
+            value: "123456"
+
   - it: with a secure MQTT service enabled, using keystorePasswordSecretName only
     set:
       services:

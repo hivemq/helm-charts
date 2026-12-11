@@ -86,7 +86,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                       {{- if not (has $envNameKeystorePassword $envNamesKeyStorePasswordList) }}
                 - name: {{ $envNameKeystorePassword }}
                         {{- if $service.keystorePassword }}
-                  value: {{ $service.keystorePassword | b64dec | trim -}}
+                  value: {{ $service.keystorePassword | b64dec | trim | quote -}}
                         {{- else }}
                   valueFrom:
                     secretKeyRef:
@@ -100,7 +100,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                         {{- if not (has $envNameKeystorePrivatePassword $envNamesKeyStorePrivatePasswordList) }}
                 - name: {{ $envNameKeystorePrivatePassword }}
                           {{- if $service.keystorePrivatePassword }}
-                  value: {{ $service.keystorePrivatePassword | b64dec | trim -}}
+                  value: {{ $service.keystorePrivatePassword | b64dec | trim | quote -}}
                           {{- else }}
                   valueFrom:
                     secretKeyRef:
@@ -115,7 +115,7 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                         {{- if not (has $envNameTruststorePassword $envNamesTrustStoreList) }}
                 - name: {{ $envNameTruststorePassword }}
                           {{- if $service.truststorePassword }}
-                  value: {{ $service.truststorePassword | b64dec | trim -}}
+                  value: {{ $service.truststorePassword | b64dec | trim | quote -}}
                           {{- else }}
                   valueFrom:
                     secretKeyRef:
@@ -186,8 +186,8 @@ Usage: {{ include "hivemq-platform.statefulset" . }}
                 limits:
                   cpu: {{ .Values.nodes.resources.cpu | toString | trim | quote }}
                   memory: {{ .Values.nodes.resources.memory | trim | quote }}
-                  {{- with .Values.nodes.resources.ephemeralStorage | quote }}
-                  ephemeral-storage: {{ . | trim }}
+                  {{- with .Values.nodes.resources.ephemeralStorage }}
+                  ephemeral-storage: {{ . | trim | quote }}
                   {{- end }}
                 {{- end }}
                 requests:
