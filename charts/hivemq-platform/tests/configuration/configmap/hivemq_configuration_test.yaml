@@ -4207,6 +4207,50 @@ tests:
               <foobar/>
             </hivemq>
 
+  - it: with overridden HiveMQ configuration and reserved clientLifecycleTopic group name for hivemqMqttAddons config, the override is rendered
+    template: hivemq-configuration.yml
+    set:
+      config.overrideHiveMQConfig: |-
+        <hivemq>
+          <foobar/>
+        </hivemq>
+      hivemqMqttAddons:
+        clientLifecycleTopic:
+          enabled: true
+          groups:
+            - name: "all"
+              ids:
+                - client-1
+    asserts:
+      - equal:
+          path: data["config.xml"]
+          value: |-
+            <hivemq>
+              <foobar/>
+            </hivemq>
+
+  - it: with overridden HiveMQ configuration and reserved clientLifecycleTopic group name surrounded by whitespace for hivemqMqttAddons config, the override is rendered
+    template: hivemq-configuration.yml
+    set:
+      config.overrideHiveMQConfig: |-
+        <hivemq>
+          <foobar/>
+        </hivemq>
+      hivemqMqttAddons:
+        clientLifecycleTopic:
+          enabled: true
+          groups:
+            - name: " All "
+              ids:
+                - client-1
+    asserts:
+      - equal:
+          path: data["config.xml"]
+          value: |-
+            <hivemq>
+              <foobar/>
+            </hivemq>
+
   - it: with unknown hivemqMqttAddons key, schema validation fails
     template: hivemq-configuration.yml
     set:
