@@ -159,6 +159,7 @@ restApi:
 #        server: true
 #        sessionTakenOver: true
 #        unspecified: true
+#    # reservedGroups and groups require HiveMQ 4.58.0 or newer; set image.tag accordingly.
 #    # Defaults: without groups only `all` is enabled, with groups only `remaining` is enabled.
 #    reservedGroups:
 #      all: false

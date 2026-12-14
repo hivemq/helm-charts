@@ -736,7 +736,7 @@
               "type" : "boolean"
             },
             "groups" : {
-              "description" : "The client groups HiveMQ publishes events for, in the topic `$client-events/<group>/<identifier>/<event>`. A client matches a group by its configured `identifier` and receives an event for every group it matches. Default: no groups.",
+              "description" : "The client groups HiveMQ publishes events for, in the topic `$client-events/<group>/<identifier type>/<identifier value>`. A client matches a group by its configured `identifier` and receives an event for every group it matches. Default: no groups.",
               "items" : {
                 "additionalProperties" : false,
                 "properties" : {
@@ -768,7 +768,7 @@
               "type" : "array"
             },
             "identifier" : {
-              "description" : "The identifier used in the topic: `client-id` (HiveMQ default) or `username`. Clients that connect without an MQTT username fall back to `client-id`.",
+              "description" : "The identifier used in the topic: `client-id` (HiveMQ default) or `username`. Clients that connect without an MQTT username fall back to `client-id` and match none of the configured `groups`.",
               "enum" : [
                 "client-id",
                 "username"

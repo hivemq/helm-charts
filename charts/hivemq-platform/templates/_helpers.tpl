@@ -1768,9 +1768,11 @@ Validates the HiveMQ MQTT Add-on values:
    empty `<triggers/>` element is a HiveMQ configuration error that prevents HiveMQ from starting.
  - The `clientDisconnected` trigger given as a map enables at least one initiator, as an empty
    `<client-disconnected/>` element would silently enable every initiator.
- - The `groups` of the Client Lifecycle Topic add-on use unique names (in any letter case) that are not
-   the reserved group names `all` and `remaining` (in any letter case), and every group defines at least
-   one id or an id pattern. HiveMQ rejects these groups at startup.
+ - The `groups` of the Client Lifecycle Topic add-on use non-blank, unique names (in any letter case) that
+   are not the reserved group names `all` and `remaining` (in any letter case), use non-blank, unique ids
+   (case-sensitive) and a non-blank id pattern, and every group defines at least one id or an id pattern.
+   HiveMQ trims the group names, ids and id patterns, so they are compared without leading and trailing
+   whitespace. HiveMQ rejects these groups at startup.
 Usage: {{ include "hivemq-platform.validate-mqtt-addons" . }}
 */}}
 {{- define "hivemq-platform.validate-mqtt-addons" -}}
@@ -1778,7 +1780,10 @@ Usage: {{ include "hivemq-platform.validate-mqtt-addons" . }}
 {{- if $clientLifecycleTopic -}}
     {{- $groupNames := list -}}
     {{- range $group := $clientLifecycleTopic.groups -}}
-        {{- $groupName := lower $group.name -}}
+        {{- $groupName := $group.name | trim | lower -}}
+        {{- if not $groupName -}}
+            {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains a group with the blank name `%s`. Set a name that is not empty or only whitespace" $group.name) -}}
+        {{- end -}}
         {{- if has $groupName (list "all" "remaining") -}}
             {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group name `%s`, which is reserved. Use `reservedGroups.all` or `reservedGroups.remaining` to configure the reserved groups `all` and `remaining`" $group.name) -}}
         {{- end -}}
@@ -1786,7 +1791,22 @@ Usage: {{ include "hivemq-platform.validate-mqtt-addons" . }}
             {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group name `%s` more than once. Group names must be unique in any letter case" $group.name) -}}
         {{- end -}}
         {{- $groupNames = append $groupNames $groupName -}}
-        {{- if not (or $group.ids $group.idPattern) -}}
+        {{- $ids := list -}}
+        {{- range $id := $group.ids -}}
+            {{- $trimmedId := trim $id -}}
+            {{- if not $trimmedId -}}
+                {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group `%s` with the blank id `%s`. Ids must not be empty or only whitespace" $group.name $id) -}}
+            {{- end -}}
+            {{- if has $trimmedId $ids -}}
+                {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group `%s` with the id `%s` more than once. Ids must be unique, ignoring leading and trailing whitespace" $group.name $trimmedId) -}}
+            {{- end -}}
+            {{- $ids = append $ids $trimmedId -}}
+        {{- end -}}
+        {{- $idPattern := trim (toString (default "" $group.idPattern)) -}}
+        {{- if and (hasKey $group "idPattern") (not $idPattern) -}}
+            {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group `%s` with the blank id pattern `%s`. The id pattern must not be empty or only whitespace" $group.name (toString $group.idPattern)) -}}
+        {{- end -}}
+        {{- if not (or $ids $idPattern) -}}
             {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group `%s` without `ids` or `idPattern`, so no client can match it. Set at least one of `ids` or `idPattern`" $group.name) -}}
         {{- end -}}
     {{- end -}}
