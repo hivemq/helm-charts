@@ -245,6 +245,30 @@ tests:
           path: spec.statefulSet.spec.template.spec.serviceAccountName
           value: my-custom-sa
 
+  - it: with custom numeric service account
+    set:
+      nodes.serviceAccountName: "1234"
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.serviceAccountName
+          value: "1234"
+
+  - it: with custom service account surrounded by whitespace
+    set:
+      nodes.serviceAccountName: " my-custom-sa "
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.serviceAccountName
+          value: my-custom-sa
+
+  - it: with custom numeric image pull secret
+    set:
+      image.pullSecretName: "1234"
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.imagePullSecrets[0].name
+          value: "1234"
+
   - it: with containers
     set:
       nodes.replicaCount: 10
@@ -541,6 +565,26 @@ tests:
       - equal:
           path: spec.statefulSet.spec.template.spec.containers[0].resources.limits.ephemeral-storage
           value: "3"
+
+  - it: with empty ephemeralStorage resource requests
+    set:
+      nodes.resources.ephemeralStorage: ""
+    asserts:
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.containers[0].resources.requests.ephemeral-storage
+      - notExists:
+          path: spec.statefulSet.spec.template.spec.containers[0].resources.limits.ephemeral-storage
+
+  - it: with custom ephemeralStorage resource requests surrounded by whitespace
+    set:
+      nodes.resources.ephemeralStorage: " 15Gi "
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 15Gi
+      - equal:
+          path: spec.statefulSet.spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 15Gi
 
   - it: with override resource limits and default resource requests
     set:

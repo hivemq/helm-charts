@@ -124,8 +124,8 @@ Usage: {{ include "hivemq-platform.data-intelligence-clustering-port" . }}
 
 {{/*
 Gets the name of the cluster Service that the HiveMQ Platform Operator creates for the platform.
-The name must match the Service created by the operator, which also requires that the chart never
-sets a StatefulSet `serviceName` of its own.
+The name must match the Service created by the operator. It is also the StatefulSet `serviceName`
+unless a `config.patchStatefulSet` or `config.overrideStatefulSet` value sets another one.
 Usage: {{ include "hivemq-platform.cluster-service-name" . }}
 */}}
 {{- define "hivemq-platform.cluster-service-name" -}}
@@ -170,9 +170,10 @@ Validates the HiveMQ Data Intelligence configuration so:
    connection string Secret is configured, as the connection string is silently ignored otherwise.
    The existing configuration is read via `lookup`, so this check needs cluster access and is
    skipped by client-side rendering such as `helm template`, where `lookup` returns nothing.
- - When clustering is enabled, the default HiveMQ configuration and StatefulSet are in use and the
-   `initialMemberCount` value is set, not greater than the `nodes.replicaCount` value, and at least
-   2 when more than one replica runs.
+ - When clustering is enabled, the default HiveMQ configuration and StatefulSet are in use, a
+   `config.patchStatefulSet` value does not change `spec.serviceName` or `spec.ordinals.start`, and
+   the `initialMemberCount` value is set, not greater than the `nodes.replicaCount` value, and at
+   least 2 when more than one replica runs.
  - The clustering port does not conflict with any of the predefined HiveMQ Platform ports.
  - The release name fits the DNS label limit of the cluster Service used for the initial member list.
  - The `initialMemberCount` value is not changed and the clustering is not disabled on an existing
@@ -209,6 +210,16 @@ Usage: {{ include "hivemq-platform.validate-data-intelligence" . }}
     {{- end -}}
     {{- if .Values.config.overrideStatefulSet -}}
         {{- fail (printf "\nHiveMQ Data Intelligence clustering cannot be combined with the `config.overrideStatefulSet` value. The initial member list is rendered from the default StatefulSet") -}}
+    {{- end -}}
+    {{- $patchSpec := dig "spec" dict (.Values.config.patchStatefulSet | default dict) -}}
+    {{- $clusterServiceName := include "hivemq-platform.cluster-service-name" . -}}
+    {{- $patchedServiceName := dig "serviceName" nil $patchSpec -}}
+    {{- if kindIs "invalid" $patchedServiceName -}}
+        {{- $patchedServiceName = $clusterServiceName -}}
+    {{- end -}}
+    {{- $patchedStart := dig "start" nil (dig "ordinals" dict $patchSpec | default dict) | default 0 -}}
+    {{- if or (ne (toString $patchedServiceName) $clusterServiceName) (ne (int $patchedStart) 0) -}}
+        {{- fail (printf "\nHiveMQ Data Intelligence clustering cannot be combined with a `config.patchStatefulSet` value that changes `spec.serviceName` or `spec.ordinals.start`. The initial member list is rendered from the default StatefulSet Pod names") -}}
     {{- end -}}
     {{- if not .Values.config.create -}}
         {{- fail (printf "\nHiveMQ Data Intelligence clustering cannot be combined with the `config.create=false` value. Configure log-based clustering directly in your existing HiveMQ configuration instead") -}}
@@ -376,6 +387,302 @@ Usage: {{ include "hivemq-platform.validate-persistence" . }}
     {{- range .Values.volumeClaimTemplates -}}
         {{- if eq (dig "metadata" "name" "" .) "persistence" -}}
             {{- fail (printf "\n`persistence` is a reserved PersistentVolumeClaim name for the HiveMQ Platform persistence. Rename the `volumeClaimTemplates` entry") -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Validates the normalized `config.patchStatefulSet` value (see `hivemq-platform.statefulset-patch`):
+ - A patch cannot be combined with the `config.overrideStatefulSet` value.
+ - A patch cannot change `spec.ordinals.start` together with the `migration.statefulSet` value, as the migration expects
+   the Pod names of the legacy StatefulSet.
+ - `operator-field` rules reject a non-null value for a field the HiveMQ Platform Operator sets itself on every
+   reconciliation, as the patched value would never reach the StatefulSet.
+ - `dedicated-value` rules reject a field, null included, that a dedicated chart value sets and a patch would silently
+   override or wipe: a scalar, a list, or a map whose content sits in lists, such as `affinity`. Maps that merge key by
+   key, such as `nodeSelector`, have `merged-map` rules instead.
+ - `merged-map` rules reject a key that the chart value of the map also sets, null included, and the whole map set to
+   null while the chart value sets any key, as the patch would silently override or remove the chart value. The other
+   keys merge with the chart value. A null `spec.template.metadata` counts as null Pod labels and annotations.
+ - `dedicated-list` rules reject a list that other chart values render into, null included, as the patched list would
+   replace the generated one, including the volumes, volume mounts and environment variables of the other values.
+ - `conflicting-value` rules reject a list, null included, when a chart value that renders into it is set.
+Params:
+- root: the chart root context.
+- patch: the normalized patch.
+Usage: {{ include "hivemq-platform.validate-statefulset-patch" (dict "root" . "patch" $statefulSetPatch) }}
+*/}}
+{{- define "hivemq-platform.validate-statefulset-patch" -}}
+{{- $root := .root -}}
+{{- if .patch -}}
+    {{- if $root.Values.config.overrideStatefulSet -}}
+        {{- fail (printf "\nThe `config.patchStatefulSet` value cannot be combined with the `config.overrideStatefulSet` value. Set the fields directly in your custom StatefulSet instead") -}}
+    {{- end -}}
+    {{- $spec := dig "spec" dict .patch -}}
+    {{- $patchedStartOrdinal := get (get $spec "ordinals" | default dict) "start" | default 0 -}}
+    {{- if and (include "hivemq-platform.has-legacy-statefulset-migration" $root) (ne (int $patchedStartOrdinal) 0) -}}
+        {{- fail (printf "\nThe `config.patchStatefulSet` value cannot change `spec.ordinals.start` together with the `migration.statefulSet` value, as the migration expects the Pod names of the legacy StatefulSet, which start at 0") -}}
+    {{- end -}}
+    {{- $podSpec := dig "template" "spec" dict $spec -}}
+    {{- $rules := list (dict "kind" "operator-field" "parent" $spec "key" "updateStrategy" "field" "spec.updateStrategy") -}}
+    {{- $rules = append $rules (dict "kind" "operator-field" "parent" $spec "key" "selector" "field" "spec.selector") -}}
+    {{- $rules = append $rules (dict "kind" "operator-field" "parent" $podSpec "key" "terminationGracePeriodSeconds" "field" "spec.template.spec.terminationGracePeriodSeconds") -}}
+    {{- $podMetadata := dig "template" "metadata" dict $spec | default dict -}}
+    {{- $podLabelsField := "spec.template.metadata.labels" -}}
+    {{- $podAnnotationsField := "spec.template.metadata.annotations" -}}
+    {{- $podTemplate := dig "template" dict $spec -}}
+    {{- if and (hasKey $podTemplate "metadata") (kindIs "invalid" (get $podTemplate "metadata")) -}}
+        {{- $podMetadata = dict "labels" nil "annotations" nil -}}
+        {{- $podLabelsField = "spec.template.metadata" -}}
+        {{- $podAnnotationsField = "spec.template.metadata" -}}
+    {{- end -}}
+    {{- $podLabels := dig "labels" dict $podMetadata | default dict -}}
+    {{- range $label := list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/version" "app.kubernetes.io/managed-by" "hivemq-platform" -}}
+        {{- $rules = append $rules (dict "kind" "operator-field" "parent" $podLabels "key" $label "field" (printf "spec.template.metadata.labels.%s" $label)) -}}
+    {{- end -}}
+    {{- $podAnnotations := dig "annotations" dict $podMetadata | default dict -}}
+    {{- $rules = append $rules (dict "kind" "operator-field" "parent" $podAnnotations "key" "kubernetes-resource-versions" "field" "spec.template.metadata.annotations.kubernetes-resource-versions") -}}
+    {{- $statefulSetAnnotations := dig "metadata" "annotations" dict .patch | default dict -}}
+    {{- $rules = append $rules (dict "kind" "operator-field" "parent" $statefulSetAnnotations "key" "operator.platform.hivemq.com/last-controller-revision-hash" "field" "metadata.annotations.operator.platform.hivemq.com/last-controller-revision-hash") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-value" "parent" $spec "key" "replicas" "field" "spec.replicas" "value" "nodes.replicaCount") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-value" "parent" $podSpec "key" "serviceAccountName" "field" "spec.template.spec.serviceAccountName" "value" "nodes.serviceAccountName") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-value" "parent" $podSpec "key" "priorityClassName" "field" "spec.template.spec.priorityClassName" "value" "podScheduling.priorityClassName") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-value" "parent" $podSpec "key" "affinity" "field" "spec.template.spec.affinity" "value" "podScheduling.affinity") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-value" "parent" $podSpec "key" "tolerations" "field" "spec.template.spec.tolerations" "value" "podScheduling.tolerations") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-list" "parent" $spec "key" "volumeClaimTemplates" "field" "spec.volumeClaimTemplates" "values" "the `volumeClaimTemplates` or `persistence` values") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-list" "parent" $podSpec "key" "containers" "field" "spec.template.spec.containers" "values" "the `nodes` and `additionalContainers` values") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-list" "parent" $podSpec "key" "initContainers" "field" "spec.template.spec.initContainers" "values" "the `additionalInitContainers` or `config.overrideInitContainers` values") -}}
+    {{- $rules = append $rules (dict "kind" "dedicated-list" "parent" $podSpec "key" "volumes" "field" "spec.template.spec.volumes" "values" "the `additionalVolumes` value") -}}
+    {{- $rules = append $rules (dict "kind" "conflicting-value" "parent" $podSpec "key" "imagePullSecrets" "field" "spec.template.spec.imagePullSecrets" "value" "image.pullSecretName" "isSet" (not (empty $root.Values.image.pullSecretName)) "replaces" "generated pull secret" "hint" "List all pull secrets in the patch and remove the `image.pullSecretName` value") -}}
+    {{- $podSecurityContextValue := dict -}}
+    {{- if $root.Values.nodes.podSecurityContext.enabled -}}
+        {{- $podSecurityContextValue = omit $root.Values.nodes.podSecurityContext "enabled" -}}
+    {{- end -}}
+    {{- $rules = append $rules (dict "kind" "merged-map" "parent" $podSpec "key" "nodeSelector" "field" "spec.template.spec.nodeSelector" "value" "podScheduling.nodeSelector" "chartValue" ($root.Values.podScheduling.nodeSelector | default dict)) -}}
+    {{- $rules = append $rules (dict "kind" "merged-map" "parent" $podSpec "key" "securityContext" "field" "spec.template.spec.securityContext" "value" "nodes.podSecurityContext" "chartValue" $podSecurityContextValue) -}}
+    {{- $rules = append $rules (dict "kind" "merged-map" "parent" $podMetadata "key" "labels" "field" $podLabelsField "value" "nodes.labels" "chartValue" ($root.Values.nodes.labels | default dict)) -}}
+    {{- $rules = append $rules (dict "kind" "merged-map" "parent" $podMetadata "key" "annotations" "field" $podAnnotationsField "value" "nodes.annotations" "chartValue" ($root.Values.nodes.annotations | default dict)) -}}
+    {{- $rules = append $rules (dict "kind" "merged-map" "parent" $spec "key" "persistentVolumeClaimRetentionPolicy" "field" "spec.persistentVolumeClaimRetentionPolicy" "value" "nodes.persistentVolumeClaimRetentionPolicy" "chartValue" ($root.Values.nodes.persistentVolumeClaimRetentionPolicy | default dict)) -}}
+    {{- range $rule := $rules -}}
+        {{- if hasKey $rule.parent $rule.key -}}
+            {{- $isNull := kindIs "invalid" (get $rule.parent $rule.key) -}}
+            {{- if and (eq $rule.kind "operator-field") (not $isNull) -}}
+                {{- fail (printf "\nThe `config.patchStatefulSet` value cannot set `%s`, as the HiveMQ Platform Operator sets it itself and would overwrite the patched value" $rule.field) -}}
+            {{- else if eq $rule.kind "dedicated-value" -}}
+                {{- fail (printf "\nThe `config.patchStatefulSet` value cannot set `%s`, use the `%s` value instead" $rule.field $rule.value) -}}
+            {{- else if eq $rule.kind "dedicated-list" -}}
+                {{- fail (printf "\nThe `config.patchStatefulSet` value cannot set `%s`, as the patched list would replace the generated list that other chart values render into. Use %s, or the `config.overrideStatefulSet` value for a fully custom StatefulSet" $rule.field $rule.values) -}}
+            {{- else if and (eq $rule.kind "conflicting-value") $rule.isSet -}}
+                {{- fail (printf "\nThe `config.patchStatefulSet` value cannot set `%s` together with the `%s` value, as the patched list would replace the %s. %s" $rule.field $rule.value $rule.replaces $rule.hint) -}}
+            {{- else if and (eq $rule.kind "merged-map") $isNull $rule.chartValue -}}
+                {{- fail (printf "\nThe `config.patchStatefulSet` value cannot set `%s` to null, as that removes what the `%s` value sets. Remove the `%s` value instead" $rule.field $rule.value $rule.value) -}}
+            {{- else if eq $rule.kind "merged-map" -}}
+                {{- $patchedMap := get $rule.parent $rule.key -}}
+                {{- if kindIs "map" $patchedMap -}}
+                    {{- range $key, $_ := $patchedMap -}}
+                        {{- if hasKey $rule.chartValue $key -}}
+                            {{- fail (printf "\nThe `config.patchStatefulSet` value cannot set `%s.%s`, as the `%s` value sets it. Set it in only one of the two values" $rule.field $key $rule.value) -}}
+                        {{- end -}}
+                    {{- end -}}
+                {{- end -}}
+            {{- end -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Validates that a `config.patchStatefulSet` value keeps the value of the StatefulSet fields that Kubernetes does not allow
+to change on an existing StatefulSet: `spec.podManagementPolicy`, `spec.serviceName`, `spec.ordinals.start` and, before
+Kubernetes 1.33, `spec.revisionHistoryLimit`. The chart only renders these fields from the patch, so setting, changing or
+removing one of them is compared against the live StatefulSet via `lookup`, not against the HiveMQPlatform resource, which
+can hold a change the HiveMQ Platform Operator refused and that a `helm upgrade` has to be able to revert. Only a
+StatefulSet the HiveMQ Platform Operator created, recognised by its `hivemq-platform` selector label, is compared, as the
+operator replaces the legacy StatefulSet of a `migration.statefulSet` migration. A field set outside of the chart has to
+be repeated in the patch to keep it. A changed `spec.ordinals.start` is allowed by
+Kubernetes, but makes the StatefulSet replace the Pods outside the new ordinal range with new Pods on new
+PersistentVolumeClaims. The check runs on `helm upgrade` with cluster access, and is skipped by client-side rendering
+(`helm template`), before the HiveMQ Platform Operator created the StatefulSet and with the `config.overrideStatefulSet`
+value.
+Params:
+- root: the chart root context.
+- patch: the normalized patch.
+Usage: {{ include "hivemq-platform.validate-immutable-statefulset-fields" (dict "root" . "patch" $statefulSetPatch) }}
+*/}}
+{{- define "hivemq-platform.validate-immutable-statefulset-fields" -}}
+{{- $root := .root -}}
+{{- $deployedStatefulSet := dict -}}
+{{- if not $root.Values.config.overrideStatefulSet -}}
+    {{- $deployedStatefulSet = lookup "apps/v1" "StatefulSet" $root.Release.Namespace $root.Release.Name -}}
+{{- end -}}
+{{- $deployedSelector := dig "spec" "selector" "matchLabels" dict $deployedStatefulSet | default dict -}}
+{{- if eq (get $deployedSelector "hivemq-platform" | toString) $root.Release.Name -}}
+    {{- $deployedSpec := dig "spec" dict $deployedStatefulSet | default dict -}}
+    {{- $patchedSpec := dig "spec" dict .patch | default dict -}}
+    {{- $fields := list (dict "key" "podManagementPolicy" "default" "OrderedReady") -}}
+    {{- $fields = append $fields (dict "key" "serviceName" "default" (include "hivemq-platform.cluster-service-name" $root)) -}}
+    {{- if semverCompare "<1.33-0" $root.Capabilities.KubeVersion.Version -}}
+        {{- $fields = append $fields (dict "key" "revisionHistoryLimit" "default" 10) -}}
+    {{- end -}}
+    {{- $fields = append $fields (dict "key" "start" "default" 0 "parent" "ordinals") -}}
+    {{- range $field := $fields -}}
+        {{- $deployedParent := $deployedSpec -}}
+        {{- $patchedParent := $patchedSpec -}}
+        {{- if $field.parent -}}
+            {{- $deployedParent = get $deployedSpec $field.parent | default dict -}}
+            {{- $patchedParent = get $patchedSpec $field.parent | default dict -}}
+        {{- end -}}
+        {{- $deployedValue := include "hivemq-platform.field-or-default" (dict "map" $deployedParent "key" $field.key "default" $field.default) -}}
+        {{- $patchedValue := include "hivemq-platform.field-or-default" (dict "map" $patchedParent "key" $field.key "default" $field.default) -}}
+        {{- if ne $deployedValue $patchedValue -}}
+            {{- $fieldPath := ternary (printf "spec.%s.%s" $field.parent $field.key) (printf "spec.%s" $field.key) (not (empty $field.parent)) -}}
+            {{- fail (printf "\nThe `%s` field of the existing StatefulSet cannot change from `%s` to `%s`, as Kubernetes does not allow changing it or replaces Pods for it. Set the `config.patchStatefulSet.%s` value to `%s` to keep it, or reinstall the HiveMQ Platform to change it" $fieldPath $deployedValue $patchedValue $fieldPath $deployedValue) -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Returns a field of a map, or the given default when the map does not have the field or the field is null. A float is
+returned as an integer, so a number decoded from JSON prints like the same number from the Kubernetes API.
+Params:
+- map: the map.
+- key: the name of the field.
+- default: the value returned for a missing or null field.
+Usage: {{ include "hivemq-platform.field-or-default" (dict "map" $spec "key" "podManagementPolicy" "default" "OrderedReady") }}
+*/}}
+{{- define "hivemq-platform.field-or-default" -}}
+{{- $value := get .map .key -}}
+{{- if or (not (hasKey .map .key)) (kindIs "invalid" $value) -}}
+    {{- $value = .default -}}
+{{- end -}}
+{{- if kindIs "float64" $value -}}
+    {{- $value = int64 $value -}}
+{{- end -}}
+{{- $value -}}
+{{- end -}}
+
+{{/*
+Returns the `config.patchStatefulSet` value as JSON, without the empty maps outside of its lists, so such a map changes
+nothing. A patched list replaces the generated one, so it is kept as written. The result is a copy, it can be modified
+without changing the values.
+Usage: {{ include "hivemq-platform.statefulset-patch" . | fromJson }}
+*/}}
+{{- define "hivemq-platform.statefulset-patch" -}}
+{{- $patch := deepCopy (.Values.config.patchStatefulSet | default dict) -}}
+{{- include "hivemq-platform.remove-empty-maps" $patch -}}
+{{- toJson $patch -}}
+{{- end -}}
+
+{{/*
+Removes the empty maps from a map and its nested maps, including maps that only contain empty maps.
+Usage: {{ include "hivemq-platform.remove-empty-maps" $map }}
+*/}}
+{{- define "hivemq-platform.remove-empty-maps" -}}
+{{- $map := . -}}
+{{- range $key, $value := $map -}}
+    {{- if kindIs "map" $value -}}
+        {{- include "hivemq-platform.remove-empty-maps" $value -}}
+        {{- if not $value -}}
+            {{- $_ := unset $map $key -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Removes the fields that a `config.patchStatefulSet` value sets to null from the merged StatefulSet, so they are left out
+of the rendered resource instead of being sent to the Kubernetes API server, which rejects a null in a server-side apply.
+Only the paths of the patch are visited, so generated content outside of them is kept as it is. A nested map that is
+empty once its patched null fields are removed is removed as well. A patched list replaces the generated one, so only
+its nulls are left out, as `hivemq-platform.remove-null-values` describes.
+Params:
+- patch: the normalized patch.
+- target: the merged StatefulSet, modified in place.
+Usage: {{ include "hivemq-platform.remove-patched-null-values" (dict "patch" $patch "target" $statefulSet) }}
+*/}}
+{{- define "hivemq-platform.remove-patched-null-values" -}}
+{{- $target := .target -}}
+{{- range $key, $patchValue := .patch -}}
+    {{- if kindIs "invalid" $patchValue -}}
+        {{- $_ := unset $target $key -}}
+    {{- else if and (kindIs "map" $patchValue) (kindIs "map" (get $target $key)) -}}
+        {{- $nested := get $target $key -}}
+        {{- include "hivemq-platform.remove-patched-null-values" (dict "patch" $patchValue "target" $nested) -}}
+        {{- if not $nested -}}
+            {{- $_ := unset $target $key -}}
+        {{- end -}}
+    {{- else if kindIs "slice" $patchValue -}}
+        {{- $patchedField := pick $target $key -}}
+        {{- include "hivemq-platform.remove-null-values" $patchedField -}}
+        {{- $_ := set $target $key (get $patchedField $key) -}}
+    {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Removes the null fields of a map and the null elements of its lists, recursing into its nested maps and into the maps of
+its lists. A map is kept even when it ends up empty, since an empty map can mean something other than a missing one (an
+empty label selector matches every Pod, a missing one none).
+Usage: {{ include "hivemq-platform.remove-null-values" $map }}
+*/}}
+{{- define "hivemq-platform.remove-null-values" -}}
+{{- $map := . -}}
+{{- range $key, $value := $map -}}
+    {{- if kindIs "invalid" $value -}}
+        {{- $_ := unset $map $key -}}
+    {{- else if kindIs "map" $value -}}
+        {{- include "hivemq-platform.remove-null-values" $value -}}
+    {{- else if kindIs "slice" $value -}}
+        {{- $elements := list -}}
+        {{- range $element := $value -}}
+            {{- if kindIs "map" $element -}}
+                {{- include "hivemq-platform.remove-null-values" $element -}}
+            {{- end -}}
+            {{- if not (kindIs "invalid" $element) -}}
+                {{- $elements = append $elements $element -}}
+            {{- end -}}
+        {{- end -}}
+        {{- $_ := set $map $key $elements -}}
+    {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Returns the kind of a value: `map`, `list` or `scalar`.
+Usage: {{ include "hivemq-platform.value-kind" $value }}
+*/}}
+{{- define "hivemq-platform.value-kind" -}}
+{{- $kind := kindOf . -}}
+{{- if eq $kind "map" -}}
+    {{- print "map" -}}
+{{- else if eq $kind "slice" -}}
+    {{- print "list" -}}
+{{- else -}}
+    {{- print "scalar" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Validates that each `config.patchStatefulSet` field has the same kind (map, list or scalar) as the generated StatefulSet
+field it is merged into, as `mergeOverwrite` replaces a field of another kind, or drops the patched value on older Helm
+versions, without an error. A null patch value removes the field and is accepted.
+Usage: {{ include "hivemq-platform.validate-statefulset-patch-kinds" (dict "patch" $patch "generated" $generated "path" "") }}
+*/}}
+{{- define "hivemq-platform.validate-statefulset-patch-kinds" -}}
+{{- $generated := .generated -}}
+{{- $path := .path -}}
+{{- range $key, $patchValue := .patch -}}
+    {{- $generatedValue := get $generated $key -}}
+    {{- if and (hasKey $generated $key) (not (kindIs "invalid" $patchValue)) (not (kindIs "invalid" $generatedValue)) -}}
+        {{- $fieldPath := ternary $key (printf "%s.%s" $path $key) (empty $path) -}}
+        {{- $patchKind := include "hivemq-platform.value-kind" $patchValue -}}
+        {{- $generatedKind := include "hivemq-platform.value-kind" $generatedValue -}}
+        {{- if ne $patchKind $generatedKind -}}
+            {{- fail (printf "\nThe `config.patchStatefulSet` value sets `%s` to a %s, but the generated StatefulSet has a %s there. Patch the field with a value of the same kind" $fieldPath $patchKind $generatedKind) -}}
+        {{- else if eq $patchKind "map" -}}
+            {{- include "hivemq-platform.validate-statefulset-patch-kinds" (dict "patch" $patchValue "generated" $generatedValue "path" $fieldPath) -}}
         {{- end -}}
     {{- end -}}
 {{- end -}}
@@ -550,6 +857,23 @@ Usage: {{ include "hivemq-platform.has-legacy-statefulset-migration" . }}
     {{- $hasStatefulSetMigration = true -}}
 {{- end -}}
 {{- $hasStatefulSetMigration -}}
+{{- end -}}
+
+{{/*
+Decodes the base64 encoded password value of a service and fails when the value is not base64 encoded UTF-8 text.
+Params:
+- service: the service values.
+- key: the name of the password value, for example `keystorePassword`.
+Usage: {{ include "hivemq-platform.decoded-password" (dict "service" $service "key" "keystorePassword") }}
+*/}}
+{{- define "hivemq-platform.decoded-password" -}}
+{{- $encodedPassword := get .service .key | toString | replace "\n" "" | replace "\r" "" -}}
+{{- $password := b64dec $encodedPassword -}}
+{{- $jsonPassword := get (dict "password" $password | toJson | fromJson) "password" -}}
+{{- if or (ne (b64enc $password) $encodedPassword) (ne $password $jsonPassword) -}}
+    {{- fail (printf "\nThe `%s` value for service type `%s` with container port `%v` is not a base64 encoded password" .key .service.type .service.containerPort) -}}
+{{- end -}}
+{{- trim $password -}}
 {{- end -}}
 
 {{/*

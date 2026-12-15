@@ -468,6 +468,34 @@ tests:
                 key: password-secret-key
                 name: control-center-secret
 
+  - it: with a Control Center service enabled with numeric and boolean like controlCenter credentials values, Control Center credentials EnvVars are created with strings
+    set:
+      services:
+        - type: control-center
+          exposed: true
+          containerPort: 8081
+      controlCenter.credentialsSecret:
+        name: "1234"
+        usernameKey: "yes"
+        passwordKey: "on"
+    asserts:
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: test-hivemq-platform_control_center_username
+            valueFrom:
+              secretKeyRef:
+                key: "yes"
+                name: "1234"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: test-hivemq-platform_control_center_password
+            valueFrom:
+              secretKeyRef:
+                key: "on"
+                name: "1234"
+
   - it: with a Control Center service enabled with controlCenter credentials, username values set, validation fails
     set:
       services:

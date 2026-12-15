@@ -122,6 +122,100 @@ tests:
                   targetPort: mqtts-1884
                   port: 1884
 
+  - it: with a secure mutual TLS MQTT service enabled, using keystorePassword, keystorePrivatePassword and truststorePassword with YAML syntax
+    set:
+      services:
+        - type: mqtt
+          exposed: true
+          containerPort: 1884
+          keystoreSecretName: "mqtt-secret"
+          keystoreSecretKey: "keystore.jks"
+          keystorePassword: "c2VjcmV0ICMx" # secret #1
+          keystorePrivatePassword: "JmFuY2hvcg==" # &anchor
+          truststoreSecretName: "truststore-secret"
+          truststoreSecretKey: "truststore.jks"
+          truststorePassword: "MTIzNDU2" # 123456
+    asserts:
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_mqtt-secret_keystore_pass
+            value: "secret #1"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_mqtt-secret_keystore_private_pass
+            value: "&anchor"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_truststore-secret_truststore_pass
+            value: "123456"
+
+  - it: with a secure MQTT service enabled, using a keystorePassword that is not base64 encoded, validation fails
+    set:
+      services:
+        - type: mqtt
+          exposed: true
+          containerPort: 1884
+          keystoreSecretName: "mqtt-secret"
+          keystorePassword: "password"
+    asserts:
+      - failedTemplate:
+          errorPattern: The `keystorePassword` value for service type `mqtt` with container port `1884` is not a base64 encoded password
+
+  - it: with a secure MQTT service enabled, using a keystorePrivatePassword that is not valid base64, validation fails
+    set:
+      services:
+        - type: mqtt
+          exposed: true
+          containerPort: 1884
+          keystoreSecretName: "mqtt-secret"
+          keystorePassword: "a2V5LWNoYW5nZW1lCg=="
+          keystorePrivatePassword: "not base64!"
+    asserts:
+      - failedTemplate:
+          errorPattern: The `keystorePrivatePassword` value for service type `mqtt` with container port `1884` is not a base64 encoded password
+
+  - it: with a secure mutual TLS MQTT service enabled, using numeric and boolean like password Secret names and keys
+    set:
+      services:
+        - type: mqtt
+          exposed: true
+          containerPort: 1884
+          keystoreSecretName: "mqtt-secret"
+          keystorePasswordSecretName: "1234"
+          keystorePasswordSecretKey: "on"
+          keystorePrivatePasswordSecretKey: "yes"
+          truststoreSecretName: "truststore-secret"
+          truststorePasswordSecretName: "5678"
+          truststorePasswordSecretKey: "off"
+    asserts:
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_1234_on_keystore_pass
+            valueFrom:
+              secretKeyRef:
+                name: "1234"
+                key: "on"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_1234_yes_keystore_private_pass
+            valueFrom:
+              secretKeyRef:
+                name: "1234"
+                key: "yes"
+      - contains:
+          path: spec.statefulSet.spec.template.spec.containers[0].env
+          content:
+            name: mqtt_test-hivemq-platform_5678_off_truststore_pass
+            valueFrom:
+              secretKeyRef:
+                name: "5678"
+                key: "off"
+
   - it: with a secure MQTT service enabled, using keystorePasswordSecretName only
     set:
       services:

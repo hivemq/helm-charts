@@ -188,6 +188,17 @@ tests:
           path: spec.statefulSet.spec.template.spec.securityContext.supplementalGroupsPolicy
           value: Strict
 
+  - it: with custom pod security context fsGroupChangePolicy, then custom fsGroupChangePolicy set once
+    set:
+      nodes:
+        podSecurityContext:
+          enabled: true
+          fsGroupChangePolicy: Always
+    asserts:
+      - equal:
+          path: spec.statefulSet.spec.template.spec.securityContext.fsGroupChangePolicy
+          value: Always
+
   - it: with pod security context runAsNonRoot false, and runAsUser is different than root, then validation fails
     set:
       nodes:

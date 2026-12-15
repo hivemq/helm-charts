@@ -537,6 +537,14 @@ config:
   # Inlines the StatefulSet configuration and overrides the default StatefulSet.
   # WARNING: When this configuration option is used, all other configuration options for the StatefulSetSpec configuration are ignored.
   overrideStatefulSet: ""
+  # Patches the default StatefulSet with fields that have no dedicated value, for example:
+  #   patchStatefulSet:
+  #     spec:
+  #       podManagementPolicy: Parallel
+  # Set a field to `null` to remove it from the default StatefulSet, instead of setting it to its default value.
+  # WARNING: `podManagementPolicy`, `serviceName`, `ordinals.start` and, before Kubernetes 1.33, `revisionHistoryLimit`
+  #          can only be set on a fresh installation.
+  patchStatefulSet: {}
   # Inlines an init container configuration and adds it to the StatefulSet
   # WARNING: This value is now marked as `deprecated` and will be removed in future releases.
   #          Please, consider using `additionalInitContainers` value instead.
