@@ -1784,7 +1784,8 @@ Usage: {{ include "hivemq-platform.validate-mqtt-addons" . }}
         {{- if not $groupName -}}
             {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains a group with the blank name `%s`. Set a name that is not empty or only whitespace" $group.name) -}}
         {{- end -}}
-        {{- if has $groupName (list "all" "remaining") -}}
+        {{- /* HiveMQ checks reserved names with Java's equalsIgnoreCase, which compares upper-cased and then lower-cased characters (so the dotless `ı` matches `i`); `upper | lower` matches it exactly */ -}}
+        {{- if has ($group.name | trim | upper | lower) (list "all" "remaining") -}}
             {{- fail (printf "\nThe `hivemqMqttAddons.clientLifecycleTopic.groups` value contains the group name `%s`, which is reserved. Use `reservedGroups.all` or `reservedGroups.remaining` to configure the reserved groups `all` and `remaining`" $group.name) -}}
         {{- end -}}
         {{- if has $groupName $groupNames -}}
