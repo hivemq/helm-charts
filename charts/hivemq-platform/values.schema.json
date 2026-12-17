@@ -327,7 +327,7 @@
           "description" : "Configures the log-based clustering for HiveMQ Data Intelligence.",
           "properties" : {
             "dataLayerEnabled" : {
-              "description" : "Enables the log-based clustering data layer (`true` by default). Set to `false` to disable it.",
+              "description" : "Enables the log-based clustering data layer. Stored topics and computations require the data layer. When not set, the HiveMQ default applies: `false` as of HiveMQ 4.58.0 and 4.55.4, `true` in earlier versions.",
               "type" : "boolean"
             },
             "enabled" : {

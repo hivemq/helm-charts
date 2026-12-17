@@ -907,8 +907,9 @@ dataIntelligence:
     #initialMemberCount: 2
     # The port for the log-based clustering communication between the cluster nodes (`7557` by default).
     #port: 7557
-    # Enables the log-based clustering data layer (true by default). Set to false to disable it.
-    #dataLayerEnabled: false
+    # Enables the log-based clustering data layer. Stored topics and computations require the data layer.
+    # When not set, the HiveMQ default applies: `false` as of HiveMQ 4.58.0 and 4.55.4, `true` in earlier versions.
+    #dataLayerEnabled: true
     # The time in seconds that a log-based cluster formation attempt waits for the other initial members before
     # it retries (`60` by default, deliberately lower than the HiveMQ default of `600`). A timeout only
     # retries the formation and never forms a smaller cluster, so a low value surfaces configuration
