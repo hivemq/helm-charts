@@ -133,7 +133,9 @@ runs:
           fi
         fi
         # Only the chart total gets the mark: a single template with many fail validations stays below the
-        # minimum as long as helm-unittest does not credit them (https://github.com/helm-unittest/helm-unittest/issues/1003).
+        # minimum as long as helm-unittest does not credit them.
+        # TODO: mark the changed templates too once a plugin release that credits fail validations is pinned in
+        #       .helm-unittest-version, see https://github.com/helm-unittest/helm-unittest/issues/1003
         {
           if [ -n "${MIN_COVERAGE}" ]; then
             echo "| Coverage, minimum ${MIN_COVERAGE}% on the exact ratio | Actions executed | |"

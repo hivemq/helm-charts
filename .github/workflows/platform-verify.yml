@@ -42,7 +42,8 @@ jobs:
         uses: ./.github/actions/helm-unittest-coverage
         with:
           chart: hivemq-platform
-          # fail validations are never credited by helm-unittest 1.3.0 (helm-unittest issue 1003), raise to 95 once that is fixed
+          # TODO: raise to 95 once a plugin release that credits fail validations is pinned in .helm-unittest-version,
+          #       see https://github.com/helm-unittest/helm-unittest/issues/1003
           min-coverage: 85
 
       - name: Check manifests are up-to-date
