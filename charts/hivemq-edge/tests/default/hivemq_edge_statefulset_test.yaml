@@ -153,3 +153,112 @@ tests:
             name: fragment
             configMap:
               name: hivemq-edge-config-edge
+
+  - it: Should set pod annotations and labels
+    set:
+      podAnnotations:
+        my-annotation: my-value
+      podLabels:
+        my-label: my-value
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations
+          value:
+            my-annotation: my-value
+      - isSubset:
+          path: spec.template.metadata.labels
+          content:
+            app.kubernetes.io/name: hivemq-edge
+            app.kubernetes.io/instance: edge
+            my-label: my-value
+
+  - it: Should append additional environment variables
+    set:
+      env:
+        - name: MY_VAR
+          value: my-value
+        - name: MY_SECRET_VAR
+          valueFrom:
+            secretKeyRef:
+              name: my-secret
+              key: my-key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_VAR
+            value: my-value
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_SECRET_VAR
+            valueFrom:
+              secretKeyRef:
+                name: my-secret
+                key: my-key
+
+  - it: Should mount additional volumes
+    set:
+      volumes:
+        - mount: /adapters/keystores
+          definition:
+            - name: adapter-keystores
+              secret:
+                secretName: adapter-keystores
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: adapter-keystores
+            mountPath: /adapters/keystores
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: adapter-keystores
+            secret:
+              secretName: adapter-keystores
+
+  - it: Should set affinity and tolerations
+    set:
+      podScheduling:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/os
+                      operator: In
+                      values:
+                        - linux
+        tolerations:
+          - key: my-key
+            operator: Exists
+            effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity
+          value:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/os
+                        operator: In
+                        values:
+                          - linux
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: my-key
+              operator: Exists
+              effect: NoSchedule
+
+  - it: Should flag the config fragment as compressed when configCompressed is set
+    set:
+      configCompressed: UEsDBBQAAAAIACd98Vrve9nWKQAAAEgAAAADABwAY2ZnVVQJAAN5/Xhoe/14aHV4CwABBPYBAAAEFAAAALPJLSwp0U0qykxJTy2247LRR+MXFOWX5Cfn5+gmpiQWlKQWgdVgEQQAUEsBAh4DFAAAAAgAJ33xWu972dYpAAAASAAAAAMAGAAAAAAAAQAAAKSBAAAAAGNmZ1VUBQADef14aHV4CwABBPYBAAAEFAAAAFBLBQYAAAAAAQABAEkAAABmAAAAAAA=
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_CONFIG_FRAGMENT_BASE64ZIP
+            value: "true"

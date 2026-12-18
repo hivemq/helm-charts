@@ -1,0 +1,38 @@
+suite: HiveMQ Edge - MQTT CLI test Pod tests
+
+templates:
+  - tests/test-mqtt-cli.yml
+release:
+  name: edge
+  namespace: hivemq-edge-namespace
+chart:
+  version: 0.0.1
+  appVersion: "2367.359"
+
+tests:
+  - it: Should define the Helm test Pod against the edge Service
+    asserts:
+      - equal:
+          path: metadata.name
+          value: hivemq-test-connection-edge
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: spec.restartPolicy
+          value: Never
+      - lengthEqual:
+          path: spec.containers
+          count: 1
+      - equal:
+          path: spec.containers[0].name
+          value: hivemq-mqtt-cli
+      - matchRegex:
+          path: spec.containers[0].image
+          pattern: "^hivemq/mqtt-cli:"
+      - equal:
+          path: spec.containers[0].args
+          value:
+            - test
+            - -h
+            - hivemq-edge-edge
