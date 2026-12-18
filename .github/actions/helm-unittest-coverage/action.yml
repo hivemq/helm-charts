@@ -5,7 +5,7 @@ inputs:
     description: 'Chart directory name below charts/ (e.g. hivemq-platform)'
     required: true
   min-coverage:
-    description: 'Minimum percentage of template actions that must be executed by the unit tests, shown as a pass or fail mark in the comment. The job never fails because of it. Empty shows no mark.'
+    description: 'Minimum percentage of template actions that must be executed by the unit tests, a number with at most two decimals such as 95 or 87.5, shown as a pass or fail mark in the comment. The job never fails because of it. Empty shows no mark.'
     required: false
     default: ''
 
@@ -31,6 +31,8 @@ runs:
         CHART: ${{ inputs.chart }}
         COVERAGE_DIR: ${{ runner.temp }}/coverage
       run: |
+        # explicit although the bash of a composite step already runs with pipefail: a successful tee must not mask a failed test run
+        set -o pipefail
         mkdir -p "${COVERAGE_DIR}"
         STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
         rc=0
@@ -86,29 +88,46 @@ runs:
           exit 0
         fi
 
-        # Pass or fail mark for a "covered/total" fraction against the minimum, empty without a minimum.
+        # The minimum is a number with at most two decimals, a trailing percent sign is tolerated.
+        MIN_COVERAGE="${MIN_COVERAGE%\%}"
+        if [ -n "${MIN_COVERAGE}" ] && ! printf '%s' "${MIN_COVERAGE}" | grep -Eq '^[0-9]+(\.[0-9]{1,2})?$'; then
+          echo "min-coverage must be a number with at most two decimals, got '${MIN_COVERAGE}'"
+          exit 1
+        fi
+        # Pass or fail mark for a "covered/total" fraction against the minimum, on the exact ratio, empty without a minimum.
         mark() {
           if [ -n "${MIN_COVERAGE}" ]; then
-            awk -v fraction="$1" -v min="${MIN_COVERAGE}" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s", (sprintf("%.1f", 100 * p[1] / p[2]) + 0 >= min) ? "✅" : "❌" }'
+            awk -v fraction="$1" -v min="${MIN_COVERAGE}" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s", (100 * p[1] / p[2] >= min) ? "✅" : "❌" }'
           fi
         }
-        # The "covered/total (pct%)" action figures of the whole chart, taken from the table.
-        ALL_ACTIONS=$(awk '/^ALL FILES/ {print $3, $4}' "${LOG}")
+        # "covered/total (pct%)" with the percentage floored to two decimals, so it never reads higher than the ratio the mark uses.
+        percent() {
+          awk -v fraction="$1" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s (%.2f%%)", fraction, int(10000 * p[1] / p[2]) / 100; else printf "%s", fraction }'
+        }
+        # The action figures of the whole chart, taken from the table.
+        ALL_FRACTION=$(awk '/^ALL FILES/ {print $3}' "${LOG}")
+        if ! printf '%s' "${ALL_FRACTION}" | grep -Eq '^[0-9]+/[0-9]+$'; then
+          echo "No action totals found in the coverage table of ${LOG}"
+          exit 1
+        fi
+        ALL_ACTIONS=$(percent "${ALL_FRACTION}")
         # The same figures summed over the templates this pull request changed, from the per-template rows.
         # The changed files come from the pull request itself: the checkout is a merge commit without history,
         # and the base commit of the event can be older than the base the merge was built on.
         CHANGED_ACTIONS="none"
         if [ -n "${PR_NUMBER}" ]; then
-          if CHANGED_FILES=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[] | select(.status != "removed") | .filename'); then
-            CHANGED_ACTIONS=$(printf '%s\n' "${CHANGED_FILES}" | { grep "^charts/${CHART}/templates/" | grep -v '/NOTES.txt$' || true; } | awk -v logfile="${LOG}" '
+          if CHANGED_FILES=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --paginate --jq '.[] | select(.status != "removed") | .filename'); then
+            CHANGED_SUM=$(printf '%s\n' "${CHANGED_FILES}" | { grep "^charts/${CHART}/templates/" | grep -v '/NOTES.txt$' || true; } | awk -v logfile="${LOG}" '
               BEGIN { while ((getline line < logfile) > 0) { n = split(line, f, " "); if (n >= 2 && f[2] ~ /^[0-9]+\/[0-9]+$/) { split(f[2], c, "/"); covered[f[1]] = c[1]; total[f[1]] = c[2] } } }
               NF { changed++ }
               NF && ($1 in total) { a += covered[$1]; b += total[$1]; files++ }
-              END {
-                if (b > 0) printf "%d/%d (%.1f%%) in %d of %d changed template(s)", a, b, 100 * a / b, files, changed
-                else if (changed > 0) printf "%d changed template(s) without template actions", changed
-                else print "none"
-              }')
+              END { printf "%d/%d %d %d", a, b, files, changed }')
+            read -r CHANGED_FRACTION CHANGED_WITH_ACTIONS CHANGED_TOTAL <<< "${CHANGED_SUM}"
+            if [ "${CHANGED_FRACTION#*/}" != "0" ]; then
+              CHANGED_ACTIONS="$(percent "${CHANGED_FRACTION}") in ${CHANGED_WITH_ACTIONS} of ${CHANGED_TOTAL} changed template(s)"
+            elif [ "${CHANGED_TOTAL}" != "0" ]; then
+              CHANGED_ACTIONS="${CHANGED_TOTAL} changed template(s) without template actions"
+            fi
           else
             CHANGED_ACTIONS="unknown, listing the pull request files failed"
           fi
@@ -117,9 +136,9 @@ runs:
         # minimum as long as helm-unittest does not credit them (https://github.com/helm-unittest/helm-unittest/issues/1003).
         {
           if [ -n "${MIN_COVERAGE}" ]; then
-            echo "| Coverage, minimum ${MIN_COVERAGE}% | Actions executed | |"
+            echo "| Coverage, minimum ${MIN_COVERAGE}% on the exact ratio | Actions executed | |"
             echo "|:-|:-|:-:|"
-            echo "| All templates | ${ALL_ACTIONS} | $(mark "${ALL_ACTIONS%% *}") |"
+            echo "| All templates | ${ALL_ACTIONS} | $(mark "${ALL_FRACTION}") |"
             echo "| Changed templates | ${CHANGED_ACTIONS} | |"
           else
             echo "| Coverage | Actions executed |"
