@@ -1,0 +1,185 @@
+name: 'Helm Unit Tests with Coverage'
+description: 'Runs the helm-unittest plugin for one chart with template code coverage, uploads the Cobertura report and posts the coverage table as a sticky pull request comment'
+inputs:
+  chart:
+    description: 'Chart directory name below charts/ (e.g. hivemq-platform)'
+    required: true
+  min-coverage:
+    description: 'Minimum percentage of template actions that must be executed by the unit tests, a number with at most two decimals such as 95 or 87.5, shown as a pass or fail mark in the comment. The job never fails because of it. Empty shows no mark.'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up helm-unittest
+      shell: bash
+      run: |
+        VERSION=$(cat .helm-unittest-version)
+        INSTALLED_VERSION=$(helm plugin list | awk '$1 == "unittest" {print $2}')
+        if [ "${INSTALLED_VERSION}" != "${VERSION}" ]; then
+          if [ -n "${INSTALLED_VERSION}" ]; then
+            helm plugin uninstall unittest
+          fi
+          helm plugin install https://github.com/helm-unittest/helm-unittest.git --version "${VERSION}" --verify=false
+        fi
+
+    - name: Run unit tests with coverage
+      id: unittest
+      shell: bash
+      env:
+        CHART: ${{ inputs.chart }}
+        COVERAGE_DIR: ${{ runner.temp }}/coverage
+      run: |
+        # explicit although the bash of a composite step already runs with pipefail: a successful tee must not mask a failed test run
+        set -o pipefail
+        mkdir -p "${COVERAGE_DIR}"
+        STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
+        rc=0
+        scripts/helm-unittest.sh "${CHART}" 2> "${STDERR_LOG}" | tee "${COVERAGE_DIR}/${CHART}.log" || rc=$?
+        echo "::group::helm unittest stderr ($(wc -l < "${STDERR_LOG}" | tr -d ' ') lines)"
+        cat "${STDERR_LOG}"
+        echo "::endgroup::"
+        exit "${rc}"
+
+    - name: Write coverage comment
+      id: comment
+      if: ${{ !cancelled() && (steps.unittest.outcome == 'success' || steps.unittest.outcome == 'failure') }}
+      shell: bash
+      env:
+        CHART: ${{ inputs.chart }}
+        MIN_COVERAGE: ${{ inputs.min-coverage }}
+        COVERAGE_DIR: ${{ runner.temp }}/coverage
+        TEST_OUTCOME: ${{ steps.unittest.outcome }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        BASE_REF: ${{ github.base_ref }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        LOG="${COVERAGE_DIR}/${CHART}.log"
+        STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
+        COMMENT="${COVERAGE_DIR}/${CHART}.md"
+        if [ "${TEST_OUTCOME}" = "success" ]; then
+          STATUS="Unit tests passed"
+        else
+          STATUS="Unit tests failed"
+        fi
+        SUMMARY=$(grep -E '^Tests:' "${LOG}" | tail -n 1 || true)
+        {
+          echo "### Helm unit test coverage: \`${CHART}\`"
+          echo
+          echo "${STATUS} on ${HEAD_SHA} merged into \`${BASE_REF}\`.${SUMMARY:+ ${SUMMARY}}"
+          echo
+        } > "${COMMENT}"
+        if ! grep -q '^### Coverage' "${LOG}"; then
+          if [ "${TEST_OUTCOME}" = "success" ]; then
+            echo "No coverage table found in ${LOG}"
+            exit 1
+          fi
+          {
+            echo "No coverage table was rendered. Last lines of the helm-unittest output:"
+            echo
+            echo '```'
+            tail -n 15 "${LOG}"
+            { grep -v 'test-job=coverage-render' "${STDERR_LOG}" || true; } | tail -n 15
+            echo '```'
+          } >> "${COMMENT}"
+          exit 0
+        fi
+
+        # The minimum is a number with at most two decimals, a trailing percent sign is tolerated.
+        MIN_COVERAGE="${MIN_COVERAGE%\%}"
+        if [ -n "${MIN_COVERAGE}" ] && ! printf '%s' "${MIN_COVERAGE}" | grep -Eq '^[0-9]+(\.[0-9]{1,2})?$'; then
+          echo "min-coverage must be a number with at most two decimals, got '${MIN_COVERAGE}'"
+          exit 1
+        fi
+        # Pass or fail mark for a "covered/total" fraction against the minimum, on the exact ratio, empty without a minimum.
+        mark() {
+          if [ -n "${MIN_COVERAGE}" ]; then
+            awk -v fraction="$1" -v min="${MIN_COVERAGE}" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s", (100 * p[1] / p[2] >= min) ? "✅" : "❌" }'
+          fi
+        }
+        # "covered/total (pct%)" with the percentage floored to two decimals, so it never reads higher than the ratio the mark uses.
+        percent() {
+          awk -v fraction="$1" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s (%.2f%%)", fraction, int(10000 * p[1] / p[2]) / 100; else printf "%s", fraction }'
+        }
+        # The action figures of the whole chart, taken from the table.
+        ALL_FRACTION=$(awk '/^ALL FILES/ {print $3}' "${LOG}")
+        if ! printf '%s' "${ALL_FRACTION}" | grep -Eq '^[0-9]+/[0-9]+$'; then
+          echo "No action totals found in the coverage table of ${LOG}"
+          exit 1
+        fi
+        ALL_ACTIONS=$(percent "${ALL_FRACTION}")
+        # The same figures summed over the templates this pull request changed, from the per-template rows.
+        # The changed files come from the pull request itself: the checkout is a merge commit without history,
+        # and the base commit of the event can be older than the base the merge was built on.
+        CHANGED_ACTIONS="none"
+        if [ -n "${PR_NUMBER}" ]; then
+          if CHANGED_FILES=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --paginate --jq '.[] | select(.status != "removed") | .filename'); then
+            CHANGED_SUM=$(printf '%s\n' "${CHANGED_FILES}" | { grep "^charts/${CHART}/templates/" | grep -v '/NOTES.txt$' || true; } | awk -v logfile="${LOG}" '
+              BEGIN { while ((getline line < logfile) > 0) { n = split(line, f, " "); if (n >= 2 && f[2] ~ /^[0-9]+\/[0-9]+$/) { split(f[2], c, "/"); covered[f[1]] = c[1]; total[f[1]] = c[2] } } }
+              NF { changed++ }
+              NF && ($1 in total) { a += covered[$1]; b += total[$1]; files++ }
+              END { printf "%d/%d %d %d", a, b, files, changed }')
+            read -r CHANGED_FRACTION CHANGED_WITH_ACTIONS CHANGED_TOTAL <<< "${CHANGED_SUM}"
+            if [ "${CHANGED_FRACTION#*/}" != "0" ]; then
+              CHANGED_ACTIONS="$(percent "${CHANGED_FRACTION}") in ${CHANGED_WITH_ACTIONS} of ${CHANGED_TOTAL} changed template(s)"
+            elif [ "${CHANGED_TOTAL}" != "0" ]; then
+              CHANGED_ACTIONS="${CHANGED_TOTAL} changed template(s) without template actions"
+            fi
+          else
+            CHANGED_ACTIONS="unknown, listing the pull request files failed"
+          fi
+        fi
+        # Only the chart total gets the mark: a single template with many fail validations stays below the
+        # minimum as long as helm-unittest does not credit them.
+        # TODO: mark the changed templates too once a plugin release that credits fail validations is pinned in
+        #       .helm-unittest-version, see https://github.com/helm-unittest/helm-unittest/issues/1003
+        {
+          if [ -n "${MIN_COVERAGE}" ]; then
+            echo "| Coverage, minimum ${MIN_COVERAGE}% on the exact ratio | Actions executed | |"
+            echo "|:-|:-|:-:|"
+            echo "| All templates | ${ALL_ACTIONS} | $(mark "${ALL_FRACTION}") |"
+            echo "| Changed templates | ${CHANGED_ACTIONS} | |"
+          else
+            echo "| Coverage | Actions executed |"
+            echo "|:-|:-|"
+            echo "| All templates | ${ALL_ACTIONS} |"
+            echo "| Changed templates | ${CHANGED_ACTIONS} |"
+          fi
+          echo
+          echo '```'
+          awk '/^### Coverage/ {in_table=1; next} in_table && !NF && printed {exit} in_table && NF {print; printed=1}' "${LOG}"
+          echo '```'
+          for SECTION in 'Templates skipped (parse error)' 'Uncovered lines'; do
+            if grep -q "^${SECTION}:" "${LOG}"; then
+              echo
+              echo "<details><summary>${SECTION}</summary>"
+              echo
+              echo '```'
+              awk -v section="${SECTION}:" '$0 == section {found=1; next} found && blank && /^[^ ]/ {exit} found { blank = !NF } found && NF' "${LOG}"
+              echo '```'
+              echo '</details>'
+            fi
+          done
+        } >> "${COMMENT}"
+        echo "has-report=true" >> "${GITHUB_OUTPUT}"
+
+    - name: Upload coverage report
+      if: ${{ !cancelled() && steps.comment.outputs.has-report == 'true' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: helm-unittest-coverage-${{ inputs.chart }}
+        path: ${{ runner.temp }}/coverage/${{ inputs.chart }}.xml
+        if-no-files-found: error
+        retention-days: 5
+
+    - name: Post coverage comment
+      if: ${{ !cancelled() && steps.comment.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository }}
+      continue-on-error: true
+      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      with:
+        header: helm-unittest-coverage-${{ inputs.chart }}
+        path: ${{ runner.temp }}/coverage/${{ inputs.chart }}.md

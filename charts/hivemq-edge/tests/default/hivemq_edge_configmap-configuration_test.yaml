@@ -54,3 +54,15 @@ tests:
     asserts:
       - failedTemplate:
           contains: "Must not validate the schema (not)"
+
+  - it: Should have the correct config data when config is set
+    set:
+      config: |
+        <mqtt-bridges>
+        </mqtt-bridges>
+    asserts:
+      - equal:
+          path: data.config
+          value: |
+            <mqtt-bridges>
+            </mqtt-bridges>

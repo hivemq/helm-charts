@@ -19,7 +19,7 @@ helm install platform ./charts/hivemq-platform --dry-run
 
 ### Unit tests
 
-To run unit tests, the Helm [helm-unittest](https://github.com/helm-unittest/helm-unittest?tab=readme-ov-file#helm-unittest) plugin is required to be installed as part of your Helm installation.
+To run unit tests, the Helm [helm-unittest](https://github.com/helm-unittest/helm-unittest?tab=readme-ov-file#helm-unittest) plugin is required to be installed as part of your Helm installation. The version in [`.helm-unittest-version`](../../.helm-unittest-version) or newer is required, see the [Tests](../../README.md#tests) section of the repository README for the installation command and for producing the coverage report that CI posts on pull requests.
 In order to run them all, just simply execute the following Gradle command:
 
 ```bash

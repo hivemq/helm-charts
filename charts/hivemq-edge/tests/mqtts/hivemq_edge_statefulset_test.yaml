@@ -162,3 +162,47 @@ tests:
             - name: hivemq-edge-persistence-edge
               emptyDir: {}
 
+
+  - it: Should read the keystore passwords from the created Secret when keystore creation is requested
+    set:
+      mqtts:
+        create:
+          enabled: true
+          keystorePassword: changeit
+          privateKeyPassword: changeit
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_KEYSTORE_PATH
+            value: /mqtts/keystore.jks
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_SECRET_KEYSTORE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: hivemq-edge-mqtts-edge
+                key: keystore-password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_SECRET_PRIVATE_KEY_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: hivemq-edge-mqtts-edge
+                key: secret-key-password
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: mqtts-jks
+            secret:
+              secretName: hivemq-edge-mqtts-edge
+              items:
+                - key: keystore.jks
+                  path: keystore.jks

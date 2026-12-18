@@ -55,3 +55,20 @@ tests:
       - equal:
           path: spec.selector["app.kubernetes.io/instance"]
           value: edge
+
+  - it: Should set service annotations and labels
+    set:
+      serviceAnnotations:
+        my-annotation: my-value
+      serviceLabels:
+        my-label: my-value
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            my-annotation: my-value
+      - isSubset:
+          path: metadata.labels
+          content:
+            app.kubernetes.io/name: hivemq-edge
+            my-label: my-value

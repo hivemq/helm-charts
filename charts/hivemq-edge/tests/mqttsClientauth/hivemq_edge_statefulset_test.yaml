@@ -228,3 +228,72 @@ tests:
                     path: truststore.jks
             - name: hivemq-edge-persistence-edge
               emptyDir: {}
+
+  - it: Should read the keystore and truststore from the created Secrets when creation is requested
+    set:
+      mqtts:
+        create:
+          enabled: true
+          keystorePassword: changeit
+          privateKeyPassword: changeit
+      mqttsClientauth:
+        create:
+          enabled: true
+          truststorePassword: changeit
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_CLIENTAUTH_ENABLED
+            value: "true"
+      # HIVEMQ_MQTTS_ENABLED selects the TLS listener without a truststore and would
+      # bind port 8883 a second time, so it must not be set alongside the client-auth one.
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_KEYSTORE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: hivemq-edge-mqtts-edge
+                key: keystore-password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_CLIENT_AUTH_MODE
+            value: "REQUIRED"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_TRUSTSTORE_PATH
+            value: /mqtts-trust/truststore.jks
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HIVEMQ_MQTTS_SECRET_TRUSTSTORE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: hivemq-edge-clientauth-edge
+                key: truststore-password
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: mqtts-jks
+            secret:
+              secretName: hivemq-edge-mqtts-edge
+              items:
+                - key: keystore.jks
+                  path: keystore.jks
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: mqtts-truststore-jks
+            secret:
+              secretName: hivemq-edge-clientauth-edge
+              items:
+                - key: truststore.jks
+                  path: truststore.jks
