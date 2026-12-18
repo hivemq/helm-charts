@@ -34,6 +34,7 @@ jobs:
         uses: ./.github/actions/helm-unittest-coverage
         with:
           chart: hivemq-edge
+          min-coverage: 95
 
       - name: Check manifests are up-to-date
         if: always()

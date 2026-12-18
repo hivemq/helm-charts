@@ -4,6 +4,10 @@ inputs:
   chart:
     description: 'Chart directory name below charts/ (e.g. hivemq-platform)'
     required: true
+  min-coverage:
+    description: 'Minimum percentage of template actions that must be executed by the unit tests, shown as a pass or fail mark in the comment. The job never fails because of it. Empty shows no mark.'
+    required: false
+    default: ''
 
 runs:
   using: 'composite'
@@ -42,6 +46,7 @@ runs:
       shell: bash
       env:
         CHART: ${{ inputs.chart }}
+        MIN_COVERAGE: ${{ inputs.min-coverage }}
         COVERAGE_DIR: ${{ runner.temp }}/coverage
         TEST_OUTCOME: ${{ steps.unittest.outcome }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -77,7 +82,40 @@ runs:
           } >> "${COMMENT}"
           exit 0
         fi
+
+        # Pass or fail mark for a "covered/total" fraction against the minimum, empty without a minimum.
+        mark() {
+          if [ -n "${MIN_COVERAGE}" ]; then
+            awk -v fraction="$1" -v min="${MIN_COVERAGE}" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s", (100 * p[1] / p[2] >= min) ? "✅" : "❌" }'
+          fi
+        }
+        # The "covered/total (pct%)" action figures of the whole chart, taken from the table.
+        ALL_ACTIONS=$(awk '/^ALL FILES/ {print $3, $4}' "${LOG}")
+        # The same figures summed over the templates this pull request changed, from the per-template rows.
+        CHANGED_ACTIONS="none"
+        if [ -n "${BASE_REF}" ]; then
+          if git fetch -q --depth=1 origin "${BASE_REF}"; then
+            CHANGED_ACTIONS=$(git diff --name-only FETCH_HEAD HEAD -- "charts/${CHART}/templates/" | awk -v logfile="${LOG}" '
+              BEGIN { while ((getline line < logfile) > 0) { n = split(line, f, " "); if (n >= 2 && f[2] ~ /^[0-9]+\/[0-9]+$/) { split(f[2], c, "/"); covered[f[1]] = c[1]; total[f[1]] = c[2] } } }
+              NF && ($1 in total) { a += covered[$1]; b += total[$1]; files++ }
+              END { if (b > 0) printf "%d/%d (%.1f%%) in %d template(s)", a, b, 100 * a / b, files; else print "none" }')
+          else
+            CHANGED_ACTIONS="unknown, fetching ${BASE_REF} failed"
+          fi
+        fi
         {
+          if [ -n "${MIN_COVERAGE}" ]; then
+            echo "| Coverage, minimum ${MIN_COVERAGE}% | Actions executed | |"
+            echo "|:-|:-|:-:|"
+            echo "| All templates | ${ALL_ACTIONS} | $(mark "${ALL_ACTIONS%% *}") |"
+            echo "| Changed templates | ${CHANGED_ACTIONS} | $(mark "${CHANGED_ACTIONS%% *}") |"
+          else
+            echo "| Coverage | Actions executed |"
+            echo "|:-|:-|"
+            echo "| All templates | ${ALL_ACTIONS} |"
+            echo "| Changed templates | ${CHANGED_ACTIONS} |"
+          fi
+          echo
           echo '```'
           awk '/^### Coverage/ {in_table=1; next} in_table && !NF && printed {exit} in_table && NF {print; printed=1}' "${LOG}"
           echo '```'

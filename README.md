@@ -57,6 +57,7 @@ helm plugin install https://github.com/helm-unittest/helm-unittest.git --version
 ```
 
 CI posts the template code coverage of each chart as a comment on every pull request.
+The comment compares the coverage of all templates and of the templates the pull request changed with the minimum of the chart, set in its verify workflow, and marks them with ✅ or ❌. The mark is informational, the job does not fail because of it.
 To produce the same report locally, run the script with a `COVERAGE_DIR`: the coverage table is printed after the test summary and a Cobertura XML file is written per chart.
 
 ```bash
