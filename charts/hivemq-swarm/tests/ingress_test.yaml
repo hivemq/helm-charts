@@ -7,6 +7,8 @@ release:
 chart:
   version: 0.0.1
   appVersion: 1.0.0
+# The template still renders the networking.k8s.io/v1beta1 and extensions/v1beta1 API versions that Kubernetes 1.22 removed (INT-883),
+# the tests describe the current output and move to networking.k8s.io/v1 together with the template.
 tests:
 
   - it: with default values, Ingress not created

@@ -266,6 +266,7 @@ tests:
             - name: my-volume
               mountPath: /my-volume
 
+  # The template reads the commander block for this pod (INT-883), both blocks are set so the test holds before and after the fix.
   - it: with pod annotations, annotations set
     set:
       agents.podAnnotations:
@@ -278,6 +279,7 @@ tests:
           value:
             my-annotation: my-value
 
+  # The template reads the commander block for this pod (INT-883), both blocks are set so the test holds before and after the fix.
   - it: with node selector, node selector set
     set:
       agents.nodeSelector:

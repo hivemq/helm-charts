@@ -335,6 +335,7 @@ tests:
                   requests:
                     storage: 1Gi
 
+  # The template reads the agents block for this pod (INT-883), both blocks are set so the test holds before and after the fix.
   - it: with pod annotations, annotations set
     set:
       commander.podAnnotations:
@@ -347,6 +348,7 @@ tests:
           value:
             my-annotation: my-value
 
+  # The template reads the agents block for this pod (INT-883), both blocks are set so the test holds before and after the fix.
   - it: with node selector, node selector set
     set:
       commander.nodeSelector:

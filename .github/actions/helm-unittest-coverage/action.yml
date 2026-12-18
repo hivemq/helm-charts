@@ -50,6 +50,7 @@ runs:
         COVERAGE_DIR: ${{ runner.temp }}/coverage
         TEST_OUTCOME: ${{ steps.unittest.outcome }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
         BASE_REF: ${{ github.base_ref }}
       run: |
         LOG="${COVERAGE_DIR}/${CHART}.log"
@@ -60,7 +61,7 @@ runs:
         else
           STATUS="Unit tests failed"
         fi
-        SUMMARY=$(grep -E '^Tests:' "${LOG}" | tail -n 1)
+        SUMMARY=$(grep -E '^Tests:' "${LOG}" | tail -n 1 || true)
         {
           echo "### Helm unit test coverage: \`${CHART}\`"
           echo
@@ -93,14 +94,19 @@ runs:
         ALL_ACTIONS=$(awk '/^ALL FILES/ {print $3, $4}' "${LOG}")
         # The same figures summed over the templates this pull request changed, from the per-template rows.
         CHANGED_ACTIONS="none"
-        if [ -n "${BASE_REF}" ]; then
-          if git fetch -q --depth=1 origin "${BASE_REF}"; then
+        if [ -n "${BASE_SHA}" ]; then
+          if git fetch -q --depth=1 origin "${BASE_SHA}"; then
             CHANGED_ACTIONS=$(git diff --name-only FETCH_HEAD HEAD -- "charts/${CHART}/templates/" | awk -v logfile="${LOG}" '
               BEGIN { while ((getline line < logfile) > 0) { n = split(line, f, " "); if (n >= 2 && f[2] ~ /^[0-9]+\/[0-9]+$/) { split(f[2], c, "/"); covered[f[1]] = c[1]; total[f[1]] = c[2] } } }
+              NF { changed++ }
               NF && ($1 in total) { a += covered[$1]; b += total[$1]; files++ }
-              END { if (b > 0) printf "%d/%d (%.1f%%) in %d template(s)", a, b, 100 * a / b, files; else print "none" }')
+              END {
+                if (b > 0) printf "%d/%d (%.1f%%) in %d of %d changed template(s)", a, b, 100 * a / b, files, changed
+                else if (changed > 0) printf "%d changed template(s) without template actions", changed
+                else print "none"
+              }')
           else
-            CHANGED_ACTIONS="unknown, fetching ${BASE_REF} failed"
+            CHANGED_ACTIONS="unknown, fetching the base commit failed"
           fi
         fi
         {
@@ -125,7 +131,7 @@ runs:
               echo "<details><summary>${SECTION}</summary>"
               echo
               echo '```'
-              awk -v section="${SECTION}:" '$0 == section {found=1; next} found && /^[^ ].*:$/ {exit} found && NF' "${LOG}"
+              awk -v section="${SECTION}:" '$0 == section {found=1; next} found && blank && /^[^ ]/ {exit} found { blank = !NF } found && NF' "${LOG}"
               echo '```'
               echo '</details>'
             fi
