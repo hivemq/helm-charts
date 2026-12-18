@@ -50,8 +50,10 @@ runs:
         COVERAGE_DIR: ${{ runner.temp }}/coverage
         TEST_OUTCOME: ${{ steps.unittest.outcome }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        BASE_SHA: ${{ github.event.pull_request.base.sha }}
         BASE_REF: ${{ github.base_ref }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         LOG="${COVERAGE_DIR}/${CHART}.log"
         STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
@@ -78,7 +80,7 @@ runs:
             echo
             echo '```'
             tail -n 15 "${LOG}"
-            tail -n 15 "${STDERR_LOG}"
+            { grep -v 'test-job=coverage-render' "${STDERR_LOG}" || true; } | tail -n 15
             echo '```'
           } >> "${COMMENT}"
           exit 0
@@ -87,16 +89,18 @@ runs:
         # Pass or fail mark for a "covered/total" fraction against the minimum, empty without a minimum.
         mark() {
           if [ -n "${MIN_COVERAGE}" ]; then
-            awk -v fraction="$1" -v min="${MIN_COVERAGE}" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s", (100 * p[1] / p[2] >= min) ? "✅" : "❌" }'
+            awk -v fraction="$1" -v min="${MIN_COVERAGE}" 'BEGIN { split(fraction, p, "/"); if (p[2] + 0 > 0) printf "%s", (sprintf("%.1f", 100 * p[1] / p[2]) + 0 >= min) ? "✅" : "❌" }'
           fi
         }
         # The "covered/total (pct%)" action figures of the whole chart, taken from the table.
         ALL_ACTIONS=$(awk '/^ALL FILES/ {print $3, $4}' "${LOG}")
         # The same figures summed over the templates this pull request changed, from the per-template rows.
+        # The changed files come from the pull request itself: the checkout is a merge commit without history,
+        # and the base commit of the event can be older than the base the merge was built on.
         CHANGED_ACTIONS="none"
-        if [ -n "${BASE_SHA}" ]; then
-          if git fetch -q --depth=1 origin "${BASE_SHA}"; then
-            CHANGED_ACTIONS=$(git diff --name-only FETCH_HEAD HEAD -- "charts/${CHART}/templates/" | awk -v logfile="${LOG}" '
+        if [ -n "${PR_NUMBER}" ]; then
+          if CHANGED_FILES=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[] | select(.status != "removed") | .filename'); then
+            CHANGED_ACTIONS=$(printf '%s\n' "${CHANGED_FILES}" | { grep "^charts/${CHART}/templates/" | grep -v '/NOTES.txt$' || true; } | awk -v logfile="${LOG}" '
               BEGIN { while ((getline line < logfile) > 0) { n = split(line, f, " "); if (n >= 2 && f[2] ~ /^[0-9]+\/[0-9]+$/) { split(f[2], c, "/"); covered[f[1]] = c[1]; total[f[1]] = c[2] } } }
               NF { changed++ }
               NF && ($1 in total) { a += covered[$1]; b += total[$1]; files++ }
@@ -106,15 +110,17 @@ runs:
                 else print "none"
               }')
           else
-            CHANGED_ACTIONS="unknown, fetching the base commit failed"
+            CHANGED_ACTIONS="unknown, listing the pull request files failed"
           fi
         fi
+        # Only the chart total gets the mark: a single template with many fail validations stays below the
+        # minimum as long as helm-unittest does not credit them (https://github.com/helm-unittest/helm-unittest/issues/1003).
         {
           if [ -n "${MIN_COVERAGE}" ]; then
             echo "| Coverage, minimum ${MIN_COVERAGE}% | Actions executed | |"
             echo "|:-|:-|:-:|"
             echo "| All templates | ${ALL_ACTIONS} | $(mark "${ALL_ACTIONS%% *}") |"
-            echo "| Changed templates | ${CHANGED_ACTIONS} | $(mark "${CHANGED_ACTIONS%% *}") |"
+            echo "| Changed templates | ${CHANGED_ACTIONS} | |"
           else
             echo "| Coverage | Actions executed |"
             echo "|:-|:-|"
