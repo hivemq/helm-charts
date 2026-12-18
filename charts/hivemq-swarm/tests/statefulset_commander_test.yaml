@@ -1,0 +1,428 @@
+suite: HiveMQ Swarm - Commander StatefulSet
+templates:
+  - statefulset_commander.yaml
+release:
+  name: swarm
+  namespace: swarm-namespace
+chart:
+  version: 0.0.1
+  appVersion: 1.0.0
+set:
+  image:
+    tag: swarm-tag
+tests:
+
+  - it: with default values, default StatefulSet created
+    asserts:
+      - containsDocument:
+          apiVersion: apps/v1
+          kind: StatefulSet
+          name: swarm-hivemq-swarm-commander
+          namespace: swarm-namespace
+      - isSubset:
+          path: metadata.labels
+          content:
+            helm.sh/chart: hivemq-swarm-0.0.1
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+            app.kubernetes.io/version: "1.0.0"
+            app.kubernetes.io/managed-by: Helm
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.serviceName
+          value: swarm-hivemq-swarm-api
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            hivemq.com/swarm-role: commander
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+      - equal:
+          path: spec.template.metadata.labels
+          value:
+            hivemq.com/swarm-role: commander
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+      - notExists:
+          path: spec.template.metadata.annotations
+      - notExists:
+          path: spec.template.spec.imagePullSecrets
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: swarm-hivemq-swarm
+      - isNullOrEmpty:
+          path: spec.template.spec.securityContext
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: scenario-persistence
+              emptyDir: {}
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.affinity
+      - notExists:
+          path: spec.template.spec.tolerations
+      - notExists:
+          path: spec.volumeClaimTemplates
+
+  - it: with default values, default commander container created
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: hivemq-swarm-commander
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: hivemq/hivemq-swarm:swarm-tag
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+      - isNullOrEmpty:
+          path: spec.template.spec.containers[0].securityContext
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: SWARM_COMMANDER_MODE
+              value: rest
+            - name: SWARM_REST_ENABLED
+              value: "true"
+            - name: SWARM_REST_LISTENER_0_HTTP_ENABLED
+              value: "true"
+            - name: SWARM_REST_LISTENER_0_HTTP_ADDRESS
+              value: "0.0.0.0"
+            - name: SWARM_REST_LISTENER_0_HTTP_PORT
+              value: "8080"
+            - name: SWARM_DNS_DISCOVERY_ADDRESS
+              value: swarm-hivemq-swarm-agents.swarm-namespace.svc.cluster.local
+            - name: SWARM_DNS_DISCOVERY_AGENT_COUNT
+              value: "3"
+            - name: LOG_LEVEL
+              value: info
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:+UnlockExperimentalVMOptions -XX:InitialRAMPercentage=30 -XX:MaxRAMPercentage=80 -XX:MinRAMPercentage=30 -XX:MaxDirectMemorySize=500M
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: api
+              containerPort: 8080
+              protocol: TCP
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /commander
+              port: api
+            initialDelaySeconds: 30
+            periodSeconds: 15
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /commander
+              port: api
+            initialDelaySeconds: 20
+            periodSeconds: 15
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 500m
+              memory: 1G
+            requests:
+              cpu: 500m
+              memory: 1G
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: scenario-persistence
+              mountPath: /scenario
+
+  - it: with custom agent count and cluster domain, DNS discovery environment variables set
+    set:
+      agents.agentCount: 5
+      clusterDomain: my-cluster.local
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SWARM_DNS_DISCOVERY_ADDRESS
+            value: swarm-hivemq-swarm-agents.swarm-namespace.svc.my-cluster.local
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SWARM_DNS_DISCOVERY_AGENT_COUNT
+            value: "5"
+
+  - it: with custom image values, container image set
+    set:
+      image:
+        repository: my-registry/hivemq-swarm
+        tag: snapshot
+        pullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: my-registry/hivemq-swarm:snapshot
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: Always
+
+  - it: with empty image tag, chart appVersion used as tag
+    set:
+      image.tag: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: hivemq/hivemq-swarm:1.0.0
+
+  - it: with image pull secrets, pull secrets set
+    set:
+      imagePullSecrets:
+        - name: my-registry-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: my-registry-secret
+
+  - it: with custom log level and Java options, environment variables set
+    set:
+      commander:
+        logLevel: debug
+        javaOpts: -Xmx512m
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LOG_LEVEL
+            value: debug
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: JAVA_TOOL_OPTIONS
+            value: -Xmx512m
+
+  - it: with additional environment variables, variables appended
+    set:
+      commander.env:
+        - name: MY_VAR
+          value: my-value
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 10
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_VAR
+            value: my-value
+
+  - it: with custom resources, limits and requests set to the same values
+    set:
+      commander.resources:
+        cpu: 2000m
+        memory: 4G
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 2000m
+              memory: 4G
+            requests:
+              cpu: 2000m
+              memory: 4G
+
+  - it: with custom security contexts, pod and container security contexts set
+    set:
+      commander:
+        podSecurityContext:
+          runAsNonRoot: true
+          fsGroup: 10000
+        securityContext:
+          runAsUser: 10000
+          allowPrivilegeEscalation: false
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            fsGroup: 10000
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            runAsUser: 10000
+            allowPrivilegeEscalation: false
+
+  - it: with license, license ConfigMap mounted
+    set:
+      license: bXktbGljZW5zZS1jb250ZW50
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: license
+              mountPath: /license
+              readOnly: true
+            - name: scenario-persistence
+              mountPath: /scenario
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: license
+              configMap:
+                name: swarm-hivemq-swarm-license
+            - name: scenario-persistence
+              emptyDir: {}
+
+  - it: with license and without extra volumes, only the license volume mounted
+    set:
+      license: bXktbGljZW5zZS1jb250ZW50
+      commander:
+        extraVolumes: []
+        extraVolumeMounts: []
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: license
+              mountPath: /license
+              readOnly: true
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: license
+              configMap:
+                name: swarm-hivemq-swarm-license
+
+  - it: without license and extra volumes, no volumes mounted
+    set:
+      commander:
+        extraVolumes: []
+        extraVolumeMounts: []
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+      - notExists:
+          path: spec.template.spec.volumes
+
+  - it: with volume claim templates, volume claim templates set
+    set:
+      commander.volumeClaimTemplates:
+        - metadata:
+            name: scenario-persistence
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 1Gi
+    asserts:
+      - equal:
+          path: spec.volumeClaimTemplates
+          value:
+            - metadata:
+                name: scenario-persistence
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 1Gi
+
+  - it: with pod annotations, annotations set
+    set:
+      commander.podAnnotations:
+        my-annotation: my-value
+      agents.podAnnotations:
+        my-annotation: my-value
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations
+          value:
+            my-annotation: my-value
+
+  - it: with node selector, node selector set
+    set:
+      commander.nodeSelector:
+        kubernetes.io/os: linux
+      agents.nodeSelector:
+        kubernetes.io/os: linux
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/os: linux
+
+  - it: with affinity and tolerations, scheduling constraints set
+    set:
+      commander.affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/os
+                    operator: In
+                    values:
+                      - linux
+      tolerations:
+        - key: my-key
+          operator: Exists
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity
+          value:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/os
+                        operator: In
+                        values:
+                          - linux
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: my-key
+              operator: Exists
+              effect: NoSchedule
+
+  - it: with service account creation disabled, default service account used
+    set:
+      serviceAccount.create: false
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: default
+
+  - it: with name and namespace overrides, name and namespace set
+    set:
+      nameOverride: my-swarm
+      namespaceOverride: my-namespace
+    asserts:
+      - equal:
+          path: metadata.name
+          value: swarm-my-swarm-commander
+      - equal:
+          path: metadata.namespace
+          value: my-namespace
+      - equal:
+          path: spec.serviceName
+          value: swarm-my-swarm-api
+
+  - it: with full name override, name set
+    set:
+      fullnameOverride: my-full-name
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-full-name-commander
+      - equal:
+          path: spec.serviceName
+          value: my-full-name-api
