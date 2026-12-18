@@ -40,16 +40,16 @@
         },
         {
             customType: 'regex',
-            description: 'Pinned helm-unittest plugin version installed by the helm-unittest-coverage action',
+            description: 'Pinned helm-unittest plugin version, installed by the helm-unittest-coverage action and required as minimum by scripts/helm-unittest.sh',
             datasourceTemplate: 'github-releases',
             depNameTemplate: 'helm-unittest/helm-unittest',
             versioningTemplate: 'semver',
             extractVersionTemplate: '^v(?<version>.*)$',
             managerFilePatterns: [
-                '/^\\.github/actions/helm-unittest-coverage/action\\.yml$/',
+                '/^\\.helm-unittest-version$/',
             ],
             matchStrings: [
-                'HELM_UNITTEST_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)',
+                '^(?<currentValue>\\d+\\.\\d+\\.\\d+)',
             ],
         },
     ],

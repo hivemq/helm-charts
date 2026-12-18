@@ -48,6 +48,21 @@ This folder also contains yaml files that are helpful for specific environments 
 
 ## Tests
 
+The unit tests of the charts use the Helm [helm-unittest](https://github.com/helm-unittest/helm-unittest) plugin.
+The version in [`.helm-unittest-version`](./.helm-unittest-version) is the one CI installs and the minimum `scripts/helm-unittest.sh` accepts:
+
+```bash
+helm plugin install https://github.com/helm-unittest/helm-unittest.git --version "$(cat .helm-unittest-version)" --verify=false
+./gradlew test
+```
+
+CI posts the template code coverage of each chart as a comment on every pull request.
+To produce the same report locally, run the script with a `COVERAGE_DIR`: the coverage table is printed after the test summary and a Cobertura XML file is written per chart.
+
+```bash
+COVERAGE_DIR=build/coverage scripts/helm-unittest.sh hivemq-platform
+```
+
 The integration tests for the HiveMQ Platform Operator are in the submodule [
 `tests-hivemq-platform-operator`](./tests-hivemq-platform-operator).
 

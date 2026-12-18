@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 set -e
 
-# the coverage and parallel flags used below exist since helm-unittest 1.3.0, and the duplicate key
-# test of the hivemq-platform chart relies on the values file parser fix of that release
-MIN_UNITTEST_VERSION="1.3.0"
+# the plugin version CI installs, and the minimum for local runs: the coverage flags used below and the values
+# file parser fix the duplicate key test of the hivemq-platform chart relies on exist since helm-unittest 1.3.0
+MIN_UNITTEST_VERSION=$(cat "$(dirname "$0")/../.helm-unittest-version")
 
 # check if binaries are installed
 IS_HELM_INSTALLED=$(which helm >/dev/null 2>&1 || echo "Helm is not installed")
@@ -22,11 +22,14 @@ version_at_least() {
 # check if the 'unittest' Helm plugin is installed and recent enough
 UNITTEST_VERSION=$(helm plugin list | awk '$1 == "unittest" {print $2}')
 if [ -z "$UNITTEST_VERSION" ]; then
-  echo "Helm plugin 'unittest' is not installed"
+  echo "Helm plugin 'unittest' is not installed, run:"
+  echo "  helm plugin install https://github.com/helm-unittest/helm-unittest.git --version $MIN_UNITTEST_VERSION --verify=false"
   exit 1
 fi
 if ! version_at_least "$MIN_UNITTEST_VERSION" "$UNITTEST_VERSION"; then
-  echo "Helm plugin 'unittest' $UNITTEST_VERSION is too old, $MIN_UNITTEST_VERSION or newer is required (run 'helm plugin update unittest')"
+  echo "Helm plugin 'unittest' $UNITTEST_VERSION is too old, $MIN_UNITTEST_VERSION or newer is required, run:"
+  echo "  helm plugin uninstall unittest"
+  echo "  helm plugin install https://github.com/helm-unittest/helm-unittest.git --version $MIN_UNITTEST_VERSION --verify=false"
   exit 1
 fi
 
@@ -40,10 +43,9 @@ for CHART in ${CHARTS}; do
     MATCHED=true
     if [ -n "$COVERAGE_DIR" ]; then
       mkdir -p "$COVERAGE_DIR"
-      helm unittest "./charts/$CHART" -f './tests/**/*_test.yaml' --parallel --coverage-format cobertura --coverage-file "$COVERAGE_DIR/$CHART.xml"
-    else
-      helm unittest "./charts/$CHART" -f './tests/**/*_test.yaml' --parallel
     fi
+    # shellcheck disable=SC2086
+    helm unittest "./charts/$CHART" -f './tests/**/*_test.yaml' --parallel ${COVERAGE_DIR:+--coverage-file "$COVERAGE_DIR/$CHART.xml"}
   fi
 done
 

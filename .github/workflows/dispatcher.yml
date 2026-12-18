@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should-run: ${{ steps.changes.outputs.modified }}
+      should-run-tooling: ${{ steps.changes.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -27,6 +28,10 @@ jobs:
               - 'charts/hivemq-edge/**'
               - 'manifests/hivemq-edge/**'
               - 'tests-hivemq-edge/**'
+            tooling:
+              - '.github/actions/helm-unittest-coverage/**'
+              - '.helm-unittest-version'
+              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   swarm-changes:
@@ -34,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should-run: ${{ steps.changes.outputs.modified }}
+      should-run-tooling: ${{ steps.changes.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -50,6 +56,10 @@ jobs:
               - '.github/workflows/swarm-*.yml'
               - 'charts/hivemq-swarm/**'
               - 'manifests/hivemq-swarm/**'
+            tooling:
+              - '.github/actions/helm-unittest-coverage/**'
+              - '.helm-unittest-version'
+              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   platform-changes:
@@ -57,6 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should-run: ${{ steps.changes.outputs.modified }}
+      should-run-tooling: ${{ steps.changes.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -74,6 +85,10 @@ jobs:
               - 'charts/hivemq-platform/**'
               - 'manifests/hivemq-platform/**'
               - 'tests-hivemq-platform-operator/**'
+            tooling:
+              - '.github/actions/helm-unittest-coverage/**'
+              - '.helm-unittest-version'
+              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   platform-operator-changes:
@@ -98,27 +113,6 @@ jobs:
               - 'charts/hivemq-platform-operator/**'
               - 'manifests/hivemq-platform-operator/**'
               - 'tests-hivemq-platform-operator/**'
-          list-files: csv
-
-  verify-changes:
-    name: Unit test tooling changes
-    runs-on: ubuntu-latest
-    outputs:
-      should-run: ${{ steps.changes.outputs.modified }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: Check for relevant changes
-        id: changes
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
-        with:
-          filters: |
-            modified:
-              - '.github/actions/helm-unittest-coverage/**'
-              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   helm-image-changes:
@@ -146,12 +140,10 @@ jobs:
 
   edge-verify-tests:
     name: Edge verify tests
-    needs:
-      - edge-changes
-      - verify-changes
+    needs: edge-changes
     if: >
       needs.edge-changes.outputs.should-run == 'true' ||
-      needs.verify-changes.outputs.should-run == 'true'
+      needs.edge-changes.outputs.should-run-tooling == 'true'
     permissions:
       contents: read
       pull-requests: write
@@ -175,12 +167,10 @@ jobs:
 
   swarm-verify-tests:
     name: Swarm verify tests
-    needs:
-      - swarm-changes
-      - verify-changes
+    needs: swarm-changes
     if: >
       needs.swarm-changes.outputs.should-run == 'true' ||
-      needs.verify-changes.outputs.should-run == 'true'
+      needs.swarm-changes.outputs.should-run-tooling == 'true'
     permissions:
       contents: read
       pull-requests: write
@@ -192,11 +182,10 @@ jobs:
     needs:
       - platform-changes
       - platform-operator-changes
-      - verify-changes
     if: >
       needs.platform-changes.outputs.should-run == 'true' ||
-      needs.platform-operator-changes.outputs.should-run == 'true' ||
-      needs.verify-changes.outputs.should-run == 'true'
+      needs.platform-changes.outputs.should-run-tooling == 'true' ||
+      needs.platform-operator-changes.outputs.should-run == 'true'
     permissions:
       contents: read
       pull-requests: write

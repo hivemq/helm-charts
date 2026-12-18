@@ -10,15 +10,14 @@ runs:
   steps:
     - name: Set up helm-unittest
       shell: bash
-      env:
-        HELM_UNITTEST_VERSION: 1.3.0
       run: |
+        VERSION=$(cat .helm-unittest-version)
         INSTALLED_VERSION=$(helm plugin list | awk '$1 == "unittest" {print $2}')
-        if [ "${INSTALLED_VERSION}" != "${HELM_UNITTEST_VERSION}" ]; then
+        if [ "${INSTALLED_VERSION}" != "${VERSION}" ]; then
           if [ -n "${INSTALLED_VERSION}" ]; then
             helm plugin uninstall unittest
           fi
-          helm plugin install https://github.com/helm-unittest/helm-unittest.git --version "${HELM_UNITTEST_VERSION}" --verify=false
+          helm plugin install https://github.com/helm-unittest/helm-unittest.git --version "${VERSION}" --verify=false
         fi
 
     - name: Run unit tests with coverage
@@ -28,7 +27,6 @@ runs:
         CHART: ${{ inputs.chart }}
         COVERAGE_DIR: ${{ runner.temp }}/coverage
       run: |
-        set -o pipefail
         mkdir -p "${COVERAGE_DIR}"
         STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
         rc=0
@@ -40,7 +38,7 @@ runs:
 
     - name: Write coverage comment
       id: comment
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && (steps.unittest.outcome == 'success' || steps.unittest.outcome == 'failure') }}
       shell: bash
       env:
         CHART: ${{ inputs.chart }}
@@ -50,27 +48,38 @@ runs:
         BASE_REF: ${{ github.base_ref }}
       run: |
         LOG="${COVERAGE_DIR}/${CHART}.log"
+        STDERR_LOG="${COVERAGE_DIR}/${CHART}.stderr.log"
         COMMENT="${COVERAGE_DIR}/${CHART}.md"
+        if [ "${TEST_OUTCOME}" = "success" ]; then
+          STATUS="Unit tests passed"
+        else
+          STATUS="Unit tests failed"
+        fi
+        SUMMARY=$(grep -E '^Tests:' "${LOG}" | tail -n 1)
+        {
+          echo "### Helm unit test coverage: \`${CHART}\`"
+          echo
+          echo "${STATUS} on ${HEAD_SHA} merged into \`${BASE_REF}\`.${SUMMARY:+ ${SUMMARY}}"
+          echo
+        } > "${COMMENT}"
         if ! grep -q '^### Coverage' "${LOG}"; then
           if [ "${TEST_OUTCOME}" = "success" ]; then
             echo "No coverage table found in ${LOG}"
             exit 1
           fi
           {
-            echo "### Helm unit test coverage: \`${CHART}\`"
+            echo "No coverage table was rendered. Last lines of the helm-unittest output:"
             echo
-            echo "No coverage for ${HEAD_SHA}: the unit tests failed before the coverage was rendered."
-          } > "${COMMENT}"
-          echo "has-report=false" >> "${GITHUB_OUTPUT}"
+            echo '```'
+            tail -n 15 "${LOG}"
+            tail -n 15 "${STDERR_LOG}"
+            echo '```'
+          } >> "${COMMENT}"
           exit 0
         fi
         {
-          echo "### Helm unit test coverage: \`${CHART}\`"
-          echo
-          echo "Measured on ${HEAD_SHA} merged into \`${BASE_REF}\`"
-          echo
           echo '```'
-          awk '/^### Coverage/ {in_table=1; next} in_table && !NF && printed {exit} in_table && NF {print; printed=1} /^ALL FILES/ {exit}' "${LOG}"
+          awk '/^### Coverage/ {in_table=1; next} in_table && !NF && printed {exit} in_table && NF {print; printed=1}' "${LOG}"
           echo '```'
           for SECTION in 'Templates skipped (parse error)' 'Uncovered lines'; do
             if grep -q "^${SECTION}:" "${LOG}"; then
@@ -78,16 +87,17 @@ runs:
               echo "<details><summary>${SECTION}</summary>"
               echo
               echo '```'
-              awk -v section="${SECTION}:" '$0 == section {found=1; next} found && ($0 == "Templates skipped (parse error):" || $0 == "Uncovered lines:") {exit} found && NF' "${LOG}"
+              awk -v section="${SECTION}:" '$0 == section {found=1; next} found && /^[^ ].*:$/ {exit} found && NF' "${LOG}"
               echo '```'
               echo '</details>'
             fi
           done
-        } > "${COMMENT}"
+        } >> "${COMMENT}"
         echo "has-report=true" >> "${GITHUB_OUTPUT}"
 
     - name: Upload coverage report
       if: ${{ !cancelled() && steps.comment.outputs.has-report == 'true' }}
+      continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: helm-unittest-coverage-${{ inputs.chart }}
@@ -97,6 +107,7 @@ runs:
 
     - name: Post coverage comment
       if: ${{ !cancelled() && steps.comment.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository }}
+      continue-on-error: true
       uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
       with:
         header: helm-unittest-coverage-${{ inputs.chart }}
