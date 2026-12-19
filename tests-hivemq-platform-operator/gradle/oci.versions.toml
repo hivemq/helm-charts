@@ -20,13 +20,13 @@ reference = "v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de827
 [[oci]]
 name = "busybox"
 image = "library/busybox"
-reference = "latest@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
+reference = "latest@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
 
 # https://hub.docker.com/_/nginx/tags?name=latest
 [[oci]]
 name = "nginx"
 image = "library/nginx"
-reference = "latest@sha256:6a3df739b6312289e87d70947d900669c1b3087474ece5814b9c01bbf2e6dde3"
+reference = "latest@sha256:de707b1306d43065f013aa76e07e2730dc380dd813e45cfd4d36a3cd54fc195d"
 
 # https://hub.docker.com/r/selenium/standalone-firefox/tags?name=148
 [[oci]]
@@ -77,25 +77,25 @@ reference = "25-jre-ubi10-minimal@sha256:df06175c274696ba2a0a61d82532a310dcde7b0
 [[oci]]
 name = "jre-semeru21-noble"
 image = "library/ibm-semeru-runtimes"
-reference = "open-21-jre-noble@sha256:0859978c4bd8eb120112fbc5d2181c4a2a542d5878f97008b7cf2a22110ee8fd"
+reference = "open-21-jre-noble@sha256:224554b9efa534c53d6ca9a5ab579f7169828d43ad8c08594cc7cc971fd6ebb5"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=open-25-jre-noble
 [[oci]]
 name = "jre-semeru25-noble"
 image = "library/ibm-semeru-runtimes"
-reference = "open-25-jre-noble@sha256:0d66bed9423342fe4e2ed54866121d6a8b1f579d139d2230f27d90a4c0cc8a06"
+reference = "open-25-jre-noble@sha256:c0d5ec77af0efd70e2221178a44cbfc9ed6e5043b65d433a09a50729be791d0e"
 
 # https://hub.docker.com/_/amazoncorretto/tags?name=21-al2023-jdk
 [[oci]]
 name = "jre-corretto21-al2023"
 image = "library/amazoncorretto"
-reference = "21-al2023-jdk@sha256:c846698de3d37ba3d6652d469bc3bcef46d9ce84148dcdea574a07c5ff3baf17"
+reference = "21-al2023-jdk@sha256:8f4c6f07eb3e83f9969f04b686411b31b645c07c4bc15fa420b3e10996cad45b"
 
 # https://hub.docker.com/_/amazoncorretto/tags?name=25-al2023-jdk
 [[oci]]
 name = "jre-corretto25-al2023"
 image = "library/amazoncorretto"
-reference = "25-al2023-jdk@sha256:ca5000ff757faaa44748b4fa89df65c62b97a1cc0ed98e56b39b6e1eda9d8abe"
+reference = "25-al2023-jdk@sha256:83f7ed2ed55120ab949ab43830485527d0597e5e2c3d76b280a2bd432d12d18e"
 
 # https://container-registry.oracle.com/ords/ocr/ba/java/jdk-no-fee-term
 [[oci]]
@@ -125,19 +125,19 @@ reference = "25-jre-headless-debian@sha256:935ae1f6b174ef46703e1fd82dd7ef695f261
 [[oci]]
 name = "jre-hivemqcoffee21-noble"
 image = "public.ecr.aws/hivemq/hivemq-coffee"
-reference = "21-jre-noble@sha256:9a0c0c103a135e7c985d28eeace0f63a82e5dda5ed3a26eda5af179b9c68e19d"
+reference = "21-jre-noble@sha256:3f0f81d0d51fa75c1936cd28d0b010d3675ed6198f6a9333af6e0038cbe3cf3a"
 
 # https://gallery.ecr.aws/hivemq/hivemq-coffee
 [[oci]]
 name = "jre-hivemqcoffee25-noble"
 image = "public.ecr.aws/hivemq/hivemq-coffee"
-reference = "25-jre-noble@sha256:5dc107af586204172bb9f47404fc3c8b81e8b83c5a081b2f641cceb6bdc603e8"
+reference = "25-jre-noble@sha256:f7a3d8802da9eb25645d94c25482dbd1541dcbf894940e7667b269dc3ae2c4fc"
 
 # https://gallery.ecr.aws/hivemq/hivemq-coffee
 [[oci]]
 name = "jre-hivemqcoffee25-resolute"
 image = "public.ecr.aws/hivemq/hivemq-coffee"
-reference = "25-jre-resolute@sha256:86af4c951623f823599da2d9773e96a6c3b3c6ad6d75c2ecd683440540239191"
+reference = "25-jre-resolute@sha256:38e337c9b9ed4d9739da5803699ae2ea7f56889b0be7fef6b3c5a7c58785c756"
 
 # Java runtime base images of the newest Java release, Renovate updates them to the next major version.
 
@@ -157,13 +157,13 @@ reference = "27-jre-ubi10-minimal@sha256:63c33edc52922d529b914748dfde7bbc1cdfe40
 [[oci]]
 name = "jre-semerulatest-noble"
 image = "library/ibm-semeru-runtimes"
-reference = "open-27-jre-noble@sha256:9d9f4652ed98d01313df6c85f1c400075bd7bf0934b1b960e1c6ec79704bfd09"
+reference = "open-27-jre-noble@sha256:f14cc18bf8a76b8d96803d187f9dbfeb68f0b8caaaa607cb75f7efb687f95008"
 
 # https://hub.docker.com/_/amazoncorretto/tags?name=-al2023-jdk
 [[oci]]
 name = "jre-correttolatest-al2023"
 image = "library/amazoncorretto"
-reference = "27-al2023-jdk@sha256:0b6cc521a500e2ba3938bab47d866191b294b9866e9895afa1fdc2970652865a"
+reference = "27-al2023-jdk@sha256:4f35061303825b9e3f191d84ed24cde7420ca84a718cb4260bbef4d65988a487"
 
 # https://container-registry.oracle.com/ords/ocr/ba/java/jdk-no-fee-term
 [[oci]]
