@@ -14,7 +14,7 @@ pinnedReference = "v1.24.17-k3s1@sha256:9e034931999854c6210b86a0708fde66b9137045
 [[oci]]
 name = "k3s-latest"
 image = "rancher/k3s"
-reference = "v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956"
+reference = "v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a"
 
 # https://hub.docker.com/_/busybox/tags?name=latest
 [[oci]]
@@ -113,7 +113,7 @@ reference = "1.24-6@sha256:1b6aaa0c6a87d0edf75abdb4f57f52d49b3cd2a82bc23578323be
 [[oci]]
 name = "jre-redhat25-ubi10"
 image = "registry.access.redhat.com/ubi10/openjdk-25-runtime"
-reference = "1.24-23@sha256:2ae7ec188336501d8be84045495c742708fe931a0d8e919f821f27af3a537ca5"
+reference = "1.24-40@sha256:cc8bd784e7362ae6e2f4e073c1958f9e2f2d17acba901b3cedfe10af6daafcc0"
 
 # https://hub.docker.com/_/azul-zulu/tags?name=25-jre-headless-debian
 [[oci]]
