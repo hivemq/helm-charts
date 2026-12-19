@@ -1,0 +1,372 @@
+suite: HiveMQ Swarm - Agents Deployment
+templates:
+  - deployment_agents.yaml
+release:
+  name: swarm
+  namespace: swarm-namespace
+chart:
+  version: 0.0.1
+  appVersion: 1.0.0
+set:
+  image:
+    tag: swarm-tag
+tests:
+
+  - it: with default values, default Deployment created
+    asserts:
+      - containsDocument:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: swarm-hivemq-swarm-agent
+          namespace: swarm-namespace
+      - isSubset:
+          path: metadata.labels
+          content:
+            helm.sh/chart: hivemq-swarm-0.0.1
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+            app.kubernetes.io/version: "1.0.0"
+            app.kubernetes.io/managed-by: Helm
+      - equal:
+          path: spec.replicas
+          value: 3
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            hivemq.com/swarm-role: agent
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+      - equal:
+          path: spec.template.metadata.labels
+          value:
+            hivemq.com/swarm-role: agent
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+      - notExists:
+          path: spec.template.metadata.annotations
+      - notExists:
+          path: spec.template.spec.imagePullSecrets
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: swarm-hivemq-swarm
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            sysctls:
+              - name: net.ipv4.ip_local_port_range
+                value: "1024 65535"
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.affinity
+      - notExists:
+          path: spec.template.spec.tolerations
+
+  - it: with default values, default agent container created
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: hivemq-swarm-agent
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: hivemq/hivemq-swarm:swarm-tag
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+      - isNullOrEmpty:
+          path: spec.template.spec.containers[0].securityContext
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: SWARM_AGENT_BIND_ADDRESS
+              value: "0.0.0.0"
+            - name: SWARM_AGENT_BIND_PORT
+              value: "3881"
+            - name: SWARM_REST_ENABLED
+              value: "true"
+            - name: SWARM_REST_LISTENER_0_HTTP_ENABLED
+              value: "true"
+            - name: SWARM_REST_LISTENER_0_HTTP_ADDRESS
+              value: "0.0.0.0"
+            - name: SWARM_REST_LISTENER_0_HTTP_PORT
+              value: "8181"
+            - name: LOG_LEVEL
+              value: info
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:+UnlockExperimentalVMOptions -XX:InitialRAMPercentage=30 -XX:MaxRAMPercentage=80 -XX:MinRAMPercentage=30 -XX:MaxDirectMemorySize=500M
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: metrics
+              containerPort: 8181
+              protocol: TCP
+            - name: agent-transport
+              containerPort: 3881
+              protocol: TCP
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 500m
+              memory: 1G
+            requests:
+              cpu: 500m
+              memory: 1G
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+
+  - it: with custom agent count, replicas set
+    set:
+      agents.agentCount: 5
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 5
+
+  - it: with custom image values, container image set
+    set:
+      image:
+        repository: my-registry/hivemq-swarm
+        tag: snapshot
+        pullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: my-registry/hivemq-swarm:snapshot
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: Always
+
+  - it: with empty image tag, chart appVersion used as tag
+    set:
+      image.tag: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: hivemq/hivemq-swarm:1.0.0
+
+  - it: with image pull secrets, pull secrets set
+    set:
+      imagePullSecrets:
+        - name: my-registry-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: my-registry-secret
+
+  - it: with custom log level and Java options, environment variables set
+    set:
+      agents:
+        logLevel: debug
+        javaOpts: -Xmx512m
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LOG_LEVEL
+            value: debug
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: JAVA_TOOL_OPTIONS
+            value: -Xmx512m
+
+  - it: with additional environment variables, variables appended
+    set:
+      agents.env:
+        - name: MY_VAR
+          value: my-value
+        - name: MY_SECRET_VAR
+          valueFrom:
+            secretKeyRef:
+              name: my-secret
+              key: my-key
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 10
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_VAR
+            value: my-value
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_SECRET_VAR
+            valueFrom:
+              secretKeyRef:
+                name: my-secret
+                key: my-key
+
+  - it: with custom resources, limits and requests set to the same values
+    set:
+      agents.resources:
+        cpu: 2000m
+        memory: 4G
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 2000m
+              memory: 4G
+            requests:
+              cpu: 2000m
+              memory: 4G
+
+  - it: with custom security contexts, pod and container security contexts set
+    set:
+      agents:
+        podSecurityContext:
+          runAsNonRoot: true
+          fsGroup: 10000
+        securityContext:
+          runAsUser: 10000
+          allowPrivilegeEscalation: false
+    asserts:
+      - isSubset:
+          path: spec.template.spec.securityContext
+          content:
+            runAsNonRoot: true
+            fsGroup: 10000
+            sysctls:
+              - name: net.ipv4.ip_local_port_range
+                value: "1024 65535"
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            runAsUser: 10000
+            allowPrivilegeEscalation: false
+
+  - it: with extra volumes and volume mounts, volumes and mounts set
+    set:
+      agents:
+        extraVolumes:
+          - name: my-volume
+            emptyDir: {}
+        extraVolumeMounts:
+          - name: my-volume
+            mountPath: /my-volume
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: my-volume
+              emptyDir: {}
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: my-volume
+              mountPath: /my-volume
+
+  # The template reads the commander block for this pod (INT-883), both blocks are set so the test holds before and after the fix.
+  - it: with pod annotations, annotations set
+    set:
+      agents.podAnnotations:
+        my-annotation: my-value
+      commander.podAnnotations:
+        my-annotation: my-value
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations
+          value:
+            my-annotation: my-value
+
+  # The template reads the commander block for this pod (INT-883), both blocks are set so the test holds before and after the fix.
+  - it: with node selector, node selector set
+    set:
+      agents.nodeSelector:
+        kubernetes.io/os: linux
+      commander.nodeSelector:
+        kubernetes.io/os: linux
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/os: linux
+
+  - it: with affinity and tolerations, scheduling constraints set
+    set:
+      agents.affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  hivemq.com/swarm-role: agent
+      tolerations:
+        - key: my-key
+          operator: Exists
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity
+          value:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      hivemq.com/swarm-role: agent
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: my-key
+              operator: Exists
+              effect: NoSchedule
+
+  - it: with service account creation disabled, default service account used
+    set:
+      serviceAccount.create: false
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: default
+
+  - it: with service account creation disabled and custom name, custom service account used
+    set:
+      serviceAccount:
+        create: false
+        name: my-service-account
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: my-service-account
+
+  - it: with name and namespace overrides, name and namespace set
+    set:
+      nameOverride: my-swarm
+      namespaceOverride: my-namespace
+    asserts:
+      - equal:
+          path: metadata.name
+          value: swarm-my-swarm-agent
+      - equal:
+          path: metadata.namespace
+          value: my-namespace
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: my-swarm
+
+  - it: with full name override, name set
+    set:
+      fullnameOverride: my-full-name
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-full-name-agent
+
+  - it: with release name containing the chart name, release name used as full name
+    release:
+      name: hivemq-swarm-test
+    asserts:
+      - equal:
+          path: metadata.name
+          value: hivemq-swarm-test-agent

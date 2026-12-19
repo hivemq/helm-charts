@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should-run: ${{ steps.changes.outputs.modified }}
+      should-run-tooling: ${{ steps.changes.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -27,6 +28,10 @@ jobs:
               - 'charts/hivemq-edge/**'
               - 'manifests/hivemq-edge/**'
               - 'tests-hivemq-edge/**'
+            tooling:
+              - '.github/actions/helm-unittest-coverage/**'
+              - '.helm-unittest-version'
+              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   swarm-changes:
@@ -34,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should-run: ${{ steps.changes.outputs.modified }}
+      should-run-tooling: ${{ steps.changes.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -50,6 +56,10 @@ jobs:
               - '.github/workflows/swarm-*.yml'
               - 'charts/hivemq-swarm/**'
               - 'manifests/hivemq-swarm/**'
+            tooling:
+              - '.github/actions/helm-unittest-coverage/**'
+              - '.helm-unittest-version'
+              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   platform-changes:
@@ -57,6 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should-run: ${{ steps.changes.outputs.modified }}
+      should-run-tooling: ${{ steps.changes.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -74,6 +85,10 @@ jobs:
               - 'charts/hivemq-platform/**'
               - 'manifests/hivemq-platform/**'
               - 'tests-hivemq-platform-operator/**'
+            tooling:
+              - '.github/actions/helm-unittest-coverage/**'
+              - '.helm-unittest-version'
+              - 'scripts/helm-unittest.sh'
           list-files: csv
 
   platform-operator-changes:
@@ -126,7 +141,12 @@ jobs:
   edge-verify-tests:
     name: Edge verify tests
     needs: edge-changes
-    if: needs.edge-changes.outputs.should-run == 'true'
+    if: >
+      needs.edge-changes.outputs.should-run == 'true' ||
+      needs.edge-changes.outputs.should-run-tooling == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/edge-verify.yml
     secrets: inherit
 
@@ -148,7 +168,12 @@ jobs:
   swarm-verify-tests:
     name: Swarm verify tests
     needs: swarm-changes
-    if: needs.swarm-changes.outputs.should-run == 'true'
+    if: >
+      needs.swarm-changes.outputs.should-run == 'true' ||
+      needs.swarm-changes.outputs.should-run-tooling == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/swarm-verify.yml
     secrets: inherit
 
@@ -159,7 +184,11 @@ jobs:
       - platform-operator-changes
     if: >
       needs.platform-changes.outputs.should-run == 'true' ||
+      needs.platform-changes.outputs.should-run-tooling == 'true' ||
       needs.platform-operator-changes.outputs.should-run == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/platform-verify.yml
     secrets: inherit
 

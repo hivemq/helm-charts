@@ -1,0 +1,46 @@
+suite: HiveMQ Swarm - License ConfigMap
+templates:
+  - license.yaml
+release:
+  name: swarm
+  namespace: swarm-namespace
+chart:
+  version: 0.0.1
+  appVersion: 1.0.0
+tests:
+
+  - it: with default values, license ConfigMap not created
+    asserts:
+      - notFailedTemplate: {}
+      - hasDocuments:
+          count: 0
+
+  - it: with base64 encoded license, license ConfigMap created with the decoded license
+    set:
+      license: bXktbGljZW5zZS1jb250ZW50
+    asserts:
+      - containsDocument:
+          apiVersion: v1
+          kind: ConfigMap
+          name: swarm-hivemq-swarm-license
+          namespace: swarm-namespace
+      - isSubset:
+          path: metadata.labels
+          content:
+            helm.sh/chart: hivemq-swarm-0.0.1
+            app.kubernetes.io/name: hivemq-swarm
+            app.kubernetes.io/instance: swarm
+            app.kubernetes.io/version: "1.0.0"
+            app.kubernetes.io/managed-by: Helm
+      - equal:
+          path: data["swarm.slic"]
+          value: my-license-content
+
+  - it: with license and namespace override, namespace set
+    set:
+      license: bXktbGljZW5zZS1jb250ZW50
+      namespaceOverride: my-namespace
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: my-namespace
