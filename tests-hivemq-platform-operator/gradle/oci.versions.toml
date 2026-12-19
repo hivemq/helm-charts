@@ -59,7 +59,7 @@ reference = "21-jre-resolute@sha256:894c3a4a5504a844f6b51d2c6c4b15cff27b5a87641c
 [[oci]]
 name = "jre-temurin21-ubi9"
 image = "library/eclipse-temurin"
-reference = "21-jre-ubi9-minimal@sha256:754a45201c125309f311e7463aafa71b05cfe722334d5d68d9f141bda2258a9a"
+reference = "21-jre-ubi9-minimal@sha256:f59cd3fc8b72422354dc7d18371360e07eed9bd9848625003544d2605454a44f"
 
 # https://hub.docker.com/_/eclipse-temurin/tags?name=25-jre-resolute
 [[oci]]
@@ -71,7 +71,7 @@ reference = "25-jre-resolute@sha256:1e7c7628a7039379d9c207e91f9532e13cfae43482c2
 [[oci]]
 name = "jre-temurin25-ubi10"
 image = "library/eclipse-temurin"
-reference = "25-jre-ubi10-minimal@sha256:df06175c274696ba2a0a61d82532a310dcde7b0d43c361467460f281e941cc86"
+reference = "25-jre-ubi10-minimal@sha256:0fcee846110f829abcfb63052f05c0ac3a1df6c7076debcb6b989f6521b0886e"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=open-21-jre-noble
 [[oci]]
@@ -119,7 +119,7 @@ reference = "1.24-40@sha256:cc8bd784e7362ae6e2f4e073c1958f9e2f2d17acba901b3cedfe
 [[oci]]
 name = "jre-zulu25-debian"
 image = "library/azul-zulu"
-reference = "25-jre-headless-debian@sha256:935ae1f6b174ef46703e1fd82dd7ef695f261fbead1b6b3564ee755bca83c4e9"
+reference = "25-jre-headless-debian@sha256:6e526fa1d2ab75cc3c59f7f4775f3947513187df2783c45a03b7199183e63553"
 
 # https://gallery.ecr.aws/hivemq/hivemq-coffee
 [[oci]]
@@ -151,7 +151,7 @@ reference = "27-jre-resolute@sha256:76868e7c0f4a3fe21d1a86c2736fc2d0cf0e486b5164
 [[oci]]
 name = "jre-temurinlatest-ubi10"
 image = "library/eclipse-temurin"
-reference = "27-jre-ubi10-minimal@sha256:63c33edc52922d529b914748dfde7bbc1cdfe401aea20726cdf004e427b0296e"
+reference = "27-jre-ubi10-minimal@sha256:e583369ac197ef6e5b4fff1fcfa10e16745892e087cdb8ee6329a0df529e5c03"
 
 # https://hub.docker.com/_/ibm-semeru-runtimes/tags?name=-jre-noble
 [[oci]]
@@ -175,4 +175,4 @@ reference = "27-oraclelinux9@sha256:4f9dd819a56a1c9ed16051045757a98672e79ddd8c76
 [[oci]]
 name = "jre-zululatest-debian"
 image = "library/azul-zulu"
-reference = "27-jre-headless-debian@sha256:b0c8e4aacd697289bf9b079e4ea789396715428024470bbb6f3b03bdad9bad95"
+reference = "27-jre-headless-debian@sha256:6f10135274d0909439b97a28a36153551918948e6f0e2d13f455b1f58f35647f"
